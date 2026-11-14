@@ -160,8 +160,6 @@ def main():
     rej_lower = hunspell_rejects(lower, dics)
     capitalized = [w[0].upper() + w[1:] for w in rej_lower]
     rej_cap = hunspell_rejects(capitalized, dics)
-    upper = [w.upper() for w in capitalized if w in rej_cap and len(w) <= 5]
-    rej_upper = hunspell_rejects(upper, dics)
 
     result = {}
     for w, zipf in candidates.items():
@@ -171,8 +169,6 @@ def main():
             out = w
         elif (cap := w[0].upper() + w[1:]) not in rej_cap:
             out = cap
-        elif len(w) <= 5 and w.upper() not in rej_upper:
-            out = w.upper()
         else:
             continue
         result[out] = max(result.get(out, 0), zipf)
