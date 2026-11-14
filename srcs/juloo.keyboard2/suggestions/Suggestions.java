@@ -56,7 +56,34 @@ public final class Suggestions
     emoji_suggestion = null;
   }
 
-  int query_suggestions(String word)
+  void query_suggestions(String word)
+  {
+    count = query_word(word);
+    if (count == 0)
+      query_elided_word(word);
+  }
+
+  /** Words starting with an elided article or preposition, like "l'any" in
+      Catalan or "l'homme" in French, are not in the dictionaries. When the
+      dictionary has no result for such a word, complete the part after the
+      apostrophe and keep the elided prefix. */
+  void query_elided_word(String word)
+  {
+    int apos = word.indexOf('\'');
+    if (apos < 0 || word.length() - apos - 1 < 2)
+      return;
+    String prefix = word.substring(0, apos + 1);
+    int n = query_word(word.substring(apos + 1));
+    for (int i = 0; i < n; i++)
+      suggestions[i] = prefix + suggestions[i];
+    count = n;
+    // Entering the emoji would remove the elided prefix.
+    emoji_suggestion = null;
+  }
+
+  /** Fill [suggestions] and [emoji_suggestion] for the given word and return
+      the number of suggestions. */
+  int query_word(String word)
   {
     Cdict dict = _config.current_dictionary;
     boolean first_char_upper = Character.isUpperCase(word.charAt(0));
@@ -65,22 +92,37 @@ public final class Suggestions
     int i = 0;
     if (r.found)
       suggestions[i++] = dict.word(r.index);
-    int[] suffixes = dict.suffixes(r, MAX_COUNT);
-    // Disable distance search for small words
-    int[] dist = (word.length() < 3 || i + 1 >= MAX_COUNT) ? NO_RESULTS :
-      dict.distance(word, 1, MAX_COUNT);
-    for (int j = 0; j < MAX_COUNT && i < MAX_COUNT; j++)
+    // Query more results than needed as some might be duplicates. A word and
+    // its alias without diacritics both resolve to the same word.
+    int[] suffixes = dict.suffixes(r, MAX_COUNT * 2);
+    // Disable distance search for small words and for words containing an
+    // apostrophe, to give a chance to [query_elided_word].
+    int[] dist = (word.length() < 3 || i + 1 >= MAX_COUNT
+        || word.indexOf('\'') >= 0) ? NO_RESULTS :
+      dict.distance(word, 1, MAX_COUNT * 2);
+    for (int j = 0; i < MAX_COUNT
+        && (j < suffixes.length || j < dist.length); j++)
     {
       if (suffixes.length > j)
-        suggestions[i++] = dict.word(suffixes[j]);
+        i = add_suggestion(dict.word(suffixes[j]), i);
       if (dist.length > j && i < MAX_COUNT)
-        suggestions[i++] = dict.word(dist[j]);
+        i = add_suggestion(dict.word(dist[j]), i);
     }
     if (first_char_upper)
       capitalize_results(suggestions, i);
     emoji_suggestion = query_emoji(word); // word with substitutions applied
-    count = i;
     return i;
+  }
+
+  /** Add [w] at index [i] in [suggestions] unless it's already present.
+      Returns the next index. */
+  int add_suggestion(String w, int i)
+  {
+    for (int j = 0; j < i; j++)
+      if (suggestions[j].equals(w))
+        return i;
+    suggestions[i] = w;
+    return i + 1;
   }
 
   static void capitalize_results(String[] s, int count)
