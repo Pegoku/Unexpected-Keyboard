@@ -6,5 +6,7 @@
     <juloo.keyboard2.dict.DictionaryListView android:id="@+id/dictionaries_all" device_locales="false" style="@style/dictionary_list_view"/>
     <TextView style="@style/paragraph" android:text="@string/dictionaries_from_file_desc"/>
     <Button style="@style/paragraph" android:layout_width="wrap_content" android:text="@string/dictionaries_from_file" android:onClick="install_from_file"/>
+    <TextView style="@style/paragraph" android:text="@string/user_dictionary_desc"/>
+    <Button style="@style/paragraph" android:layout_width="wrap_content" android:text="@string/user_dictionary_manage" android:onClick="manage_user_dictionary"/>
   </LinearLayout>
 </ScrollView>

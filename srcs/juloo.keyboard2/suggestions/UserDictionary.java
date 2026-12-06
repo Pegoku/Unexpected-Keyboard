@@ -138,7 +138,8 @@ public final class UserDictionary
   public void add(String word)
   {
     word = canonical(word.trim());
-    if (word.length() == 0)
+    // Typed words never contain spaces, which would also break [serialize].
+    if (word.length() == 0 || word.matches(".*\\s.*"))
       return;
     Entry e = _counts.remove(word);
     if (e == null)

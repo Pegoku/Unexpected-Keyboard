@@ -1,21 +1,26 @@
 package juloo.keyboard2.dict;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.util.List;
 import java.util.zip.GZIPInputStream;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.Logs;
 import juloo.keyboard2.R;
 import juloo.keyboard2.Utils;
 import juloo.keyboard2.suggestions.Bigrams;
+import juloo.keyboard2.suggestions.UserDictionary;
 
 public class DictionariesActivity extends Activity
 {
@@ -35,6 +40,89 @@ public class DictionariesActivity extends Activity
     intent.addCategory(Intent.CATEGORY_OPENABLE);
     intent.setType("*/*");
     startActivityForResult(intent, REQUEST_OPEN_FILE);
+  }
+
+  /** Called from the layout. List the learned words, tapping a word offers
+      to forget it. */
+  public void manage_user_dictionary(View v)
+  {
+    final UserDictionary ud = UserDictionary.instance(this);
+    List<String> ws = ud.words();
+    final String[] words = ws.toArray(new String[ws.size()]);
+    AlertDialog.Builder b = new AlertDialog.Builder(this)
+      .setTitle(R.string.user_dictionary_manage)
+      .setNegativeButton(android.R.string.cancel, null)
+      .setNeutralButton(R.string.user_dictionary_add,
+          new DialogInterface.OnClickListener()
+          {
+            public void onClick(DialogInterface d, int which)
+            {
+              add_user_word();
+            }
+          });
+    if (words.length == 0)
+      b.setMessage(R.string.user_dictionary_empty);
+    else
+      b.setItems(words, new DialogInterface.OnClickListener()
+          {
+            public void onClick(DialogInterface d, int which)
+            {
+              confirm_remove_user_word(words[which]);
+            }
+          });
+    b.show();
+  }
+
+  void confirm_remove_user_word(final String word)
+  {
+    new AlertDialog.Builder(this)
+      .setMessage(getString(R.string.user_dictionary_remove, word))
+      .setNegativeButton(android.R.string.cancel,
+          new DialogInterface.OnClickListener()
+          {
+            public void onClick(DialogInterface d, int which)
+            {
+              manage_user_dictionary(null);
+            }
+          })
+      .setPositiveButton(android.R.string.ok,
+          new DialogInterface.OnClickListener()
+          {
+            public void onClick(DialogInterface d, int which)
+            {
+              UserDictionary.instance(DictionariesActivity.this).remove(word);
+              manage_user_dictionary(null);
+            }
+          })
+      .show();
+  }
+
+  void add_user_word()
+  {
+    final EditText input = new EditText(this);
+    input.setSingleLine(true);
+    new AlertDialog.Builder(this)
+      .setTitle(R.string.user_dictionary_add)
+      .setView(input)
+      .setNegativeButton(android.R.string.cancel,
+          new DialogInterface.OnClickListener()
+          {
+            public void onClick(DialogInterface d, int which)
+            {
+              manage_user_dictionary(null);
+            }
+          })
+      .setPositiveButton(android.R.string.ok,
+          new DialogInterface.OnClickListener()
+          {
+            public void onClick(DialogInterface d, int which)
+            {
+              UserDictionary.instance(DictionariesActivity.this)
+                .add(input.getText().toString());
+              manage_user_dictionary(null);
+            }
+          })
+      .show();
   }
 
   @Override

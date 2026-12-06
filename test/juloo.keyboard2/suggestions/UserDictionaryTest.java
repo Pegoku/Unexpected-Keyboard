@@ -38,6 +38,9 @@ public class UserDictionaryTest
     d.add("iPhone");
     assertEquals("LED", d.find("led"));
     assertEquals("iPhone", d.find("iphone"));
+    d.add("two words");
+    d.add("  ");
+    assertEquals(Arrays.asList("iPhone", "LED", "lvd"), d.words());
   }
 
   @Test

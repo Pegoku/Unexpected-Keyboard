@@ -176,6 +176,11 @@
     <string name="dictionaries_from_file">Install from a file</string>
     <string name="dictionaries_from_file_desc">Install a dictionary file built with cdict-tool. The file name must start with the dictionary\'s language code, for example \"ca.dict\".</string>
     <string name="dictionaries_from_file_failed">Couldn\'t install the dictionary from this file</string>
+    <string name="user_dictionary_desc">Words are learned when you undo their autocorrection twice, by pressing backspace right after it. Learned words are suggested and are no longer corrected.</string>
+    <string name="user_dictionary_manage">Learned words</string>
+    <string name="user_dictionary_empty">No learned words yet</string>
+    <string name="user_dictionary_add">Add a word</string>
+    <string name="user_dictionary_remove">Forget \"%s\"?</string>
     <string name="dictionaries_from_file_unknown_name">Unknown dictionary name \"%s\". The file name must start with a language code from the list, for example \"ca.dict\".</string>
     <string name="candidates_status_click_to_install">Click to install a dictionary for %s</string>
     <string name="dictionary_switcher_title">Change language</string>
