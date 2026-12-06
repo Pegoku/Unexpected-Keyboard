@@ -65,6 +65,35 @@ public class SupportedDictionaries
     return (i >= 0) ? names[i] : dict_name;
   }
 
+  /** Compact label for the suggestion bar. A single dictionary uses its
+      display name. A group of dictionaries uses the language codes, for
+      example "CA · EN · ES". The region is kept only when two dictionaries of
+      the same language are selected, for example "EN-GB · EN-US". */
+  public String get_short_display_name(String dict_name)
+  {
+    List<String> group = Dictionaries.names_of_group(dict_name);
+    if (group.size() <= 1)
+      return get_display_name(dict_name);
+    List<String> langs = new ArrayList<String>();
+    for (String n : group)
+      langs.add(language_of(n));
+    List<String> labels = new ArrayList<String>();
+    for (int i = 0; i < group.size(); i++)
+    {
+      String lang = langs.get(i);
+      boolean ambiguous = langs.indexOf(lang) != langs.lastIndexOf(lang);
+      String label = ambiguous ? group.get(i).replace('_', '-') : lang;
+      labels.add(label.toUpperCase(java.util.Locale.ROOT));
+    }
+    return TextUtils.join(" \u00B7 ", labels);
+  }
+
+  static String language_of(String dict_name)
+  {
+    int i = dict_name.indexOf('_');
+    return (i < 0) ? dict_name : dict_name.substring(0, i);
+  }
+
   /** SHA-256 hash of the dictionary in binary format. Return [null] if not
       found. */
   public byte[] get_sha256(String dict_name)

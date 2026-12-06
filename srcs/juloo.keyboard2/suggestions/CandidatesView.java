@@ -112,7 +112,7 @@ public class CandidatesView extends LinearLayout
       _lang_name_view.setText(R.string.dictionary_switcher_title);
     else
       _lang_name_view.setText(
-          sd.get_display_name(config.current_dictionary_name));
+          sd.get_short_display_name(config.current_dictionary_name));
   }
 
   /** Set the height of the suggestion row and the text size. */
