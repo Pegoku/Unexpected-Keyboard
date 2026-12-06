@@ -1,0 +1,66 @@
+name: Release fork APK
+
+# Publish a GitHub release with the debug APK for every push to the fork
+# branch, so it can be installed and updated with Obtainium.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - all-fixes
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-fork
+  cancel-in-progress: false
+
+jobs:
+  Release-Apk:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout repo
+      uses: actions/checkout@v7
+      with:
+        submodules: true
+
+    - name: Restore debug keystore from GitHub Secrets
+      run: |
+        if [[ ! "${{ secrets.DEBUG_KEYSTORE }}" = "" ]]; then
+            echo "${{ secrets.DEBUG_KEYSTORE }}" > "debug.keystore.asc"
+            gpg -d --passphrase "debug0" --batch "debug.keystore.asc" > "debug.keystore"
+        else
+            echo "::warning::DEBUG_KEYSTORE secret is not set, the APK is signed with a random key and won't update over previous releases"
+        fi
+
+    - uses: actions/setup-java@v6
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v6
+      with:
+        gradle-version: 8.14.4
+
+    - name: Build debug APK
+      run: gradle assembleDebug
+      env:
+        DEBUG_KEYSTORE: "debug.keystore"
+        DEBUG_KEYSTORE_PASSWORD: debug0
+        DEBUG_KEY_ALIAS: debug
+        DEBUG_KEY_PASSWORD: debug0
+
+    - name: Publish release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' build.gradle.kts)
+        tag="v${version}-fork.${{ github.run_number }}"
+        apk="Unexpected-Keyboard-${tag}-debug.apk"
+        cp build/outputs/apk/debug/*.apk "$apk"
+        gh release create "$tag" "$apk" \
+          --target "${{ github.sha }}" \
+          --title "$tag" \
+          --notes "Debug build of \`${{ github.ref_name }}\` at ${{ github.sha }}." \
+          --latest
