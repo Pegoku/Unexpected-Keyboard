@@ -160,6 +160,15 @@
     <string name="pref_clipboard_history_duration_5">At most 5 minutes</string>
     <string name="pref_clipboard_history_duration_30">At most 30 minutes</string>
     <string name="pref_clipboard_history_duration_stop">Until the app stops</string>
+    <string name="pref_category_backup">Backup</string>
+    <string name="pref_settings_export_title">Export settings</string>
+    <string name="pref_settings_export_summary">Save all the settings to a file</string>
+    <string name="pref_settings_import_title">Import settings</string>
+    <string name="pref_settings_import_summary">Replace all the settings with the content of a file</string>
+    <string name="pref_settings_export_success">Settings exported</string>
+    <string name="pref_settings_export_failed">Failed to export the settings</string>
+    <string name="pref_settings_import_success">Settings imported</string>
+    <string name="pref_settings_import_failed">This file is not a valid settings file</string>
     <string name="pref_dialog_edit_text">Custom definition</string>
     <string name="dictionaries_from_internet">Download a dictionary from the Internet</string>
     <string name="dictionaries_download_success">Dictionary installed</string>
