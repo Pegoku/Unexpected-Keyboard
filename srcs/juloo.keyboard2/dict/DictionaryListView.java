@@ -2,6 +2,7 @@ package juloo.keyboard2.dict;
 
 import android.content.Context;
 import android.util.AttributeSet;
+import android.util.Base64;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ImageView;
@@ -14,6 +15,7 @@ import java.net.URLConnection;
 import java.security.MessageDigest;
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -23,6 +25,7 @@ import juloo.keyboard2.DeviceLocales;
 import juloo.keyboard2.Logs;
 import juloo.keyboard2.R;
 import juloo.keyboard2.Utils;
+import juloo.keyboard2.suggestions.Bigrams;
 
 public class DictionaryListView extends LinearLayout
 {
@@ -171,31 +174,58 @@ public class DictionaryListView extends LinearLayout
 
   static final String DICT_REPO_URL =
     "https://raw.githubusercontent.com/Julow/Unexpected-Keyboard-dictionaries/refs/heads/main";
+  /** Improved dictionaries with a bigrams file, for the languages listed in
+      [dictionaries_extended.xml]. */
+  static final String EXTENDED_DICT_REPO_URL =
+    "https://raw.githubusercontent.com/Pegoku/Unexpected-Keyboard-dictionaries/refs/heads/main";
 
-  static URL url_of_dictionary(String dict_name)
-      throws MalformedURLException
+  URL url_of_file(String dict_name, String ext) throws MalformedURLException
   {
     int format_version = Cdict.format_version();
-    return new URL(DICT_REPO_URL + "/v" + format_version + "/" + dict_name
-        + ".dict");
+    String repo = (extended_index(dict_name) >= 0) ?
+      EXTENDED_DICT_REPO_URL : DICT_REPO_URL;
+    return new URL(repo + "/v" + format_version + "/" + dict_name + ext);
+  }
+
+  /** Download a file that is compressed with gzip at rest. */
+  byte[] download(URL url) throws Exception
+  {
+    // Do not use server side compression and force decompression.
+    URLConnection con = url.openConnection();
+    con.setRequestProperty("Accept-Encoding", "identity");
+    return Utils.read_all_bytes(new GZIPInputStream(con.getInputStream()));
   }
 
   void install_dictionary_from_internet(String dict_name) throws Exception
   {
-    // Remote files are compressed with gzip at rest. Do not use server side
-    // compression and force decompression.
-    URLConnection con = url_of_dictionary(dict_name).openConnection();
-    con.setRequestProperty("Accept-Encoding", "identity");
-    byte[] data = Utils.read_all_bytes(new GZIPInputStream(con.getInputStream()));
-    checksum(dict_name, data);
+    byte[] data = download(url_of_file(dict_name, ".dict"));
+    SupportedDictionaries ds = SupportedDictionaries.get(getResources());
+    checksum(ds.get_sha256(dict_name), data);
     Cdict.of_bytes(data); // Check that the dictionary can load.
+    int ext = extended_index(dict_name);
+    byte[] bigrams = null;
+    if (ext >= 0)
+    {
+      bigrams = download(url_of_file(dict_name, ".bigrams"));
+      String[] sums =
+        getResources().getStringArray(R.array.extended_bigrams_sha256);
+      checksum(Base64.decode(sums[ext], Base64.DEFAULT), bigrams);
+      Bigrams.of_bytes(bigrams); // Check that the file can load.
+    }
     _dictionaries.install(dict_name, data);
+    if (bigrams != null)
+      _dictionaries.install_bigrams(dict_name, bigrams);
   }
 
-  void checksum(String dict_name, byte[] data) throws Exception
+  /** Index of the dictionary in [dictionaries_extended.xml] or [-1]. */
+  int extended_index(String dict_name)
   {
-    SupportedDictionaries ds = SupportedDictionaries.get(getResources());
-    byte[] expected = ds.get_sha256(dict_name);
+    return Arrays.asList(getResources()
+        .getStringArray(R.array.extended_dictionaries)).indexOf(dict_name);
+  }
+
+  void checksum(byte[] expected, byte[] data) throws Exception
+  {
     if (expected == null)
       throw new Exception("Unknown dict name");
     MessageDigest md = MessageDigest.getInstance("SHA-256");

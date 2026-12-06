@@ -11,7 +11,7 @@ This branch (`all-fixes`) is [Unexpected Keyboard](https://github.com/Julow/Unex
 - **Better Catalan, Spanish and English dictionaries**, downloaded from [Pegoku/Unexpected-Keyboard-dictionaries](https://github.com/Pegoku/Unexpected-Keyboard-dictionaries) together with the word pair files used by the two first features. Other languages are downloaded from the upstream repository.
 - Suggestions for words after an elided article (`l'any`, `d'anar`), words with a middle dot (`col·legi`), no duplicated suggestions, and an "Install from a file" button for dictionaries and word pair files.
 
-The APKs in the [releases](https://github.com/Pegoku/Unexpected-Keyboard/releases) are debug builds. They install as "Unexpected Keyboard (Debug)" next to the official app, with separate settings. After installing, open the app, enable the keyboard, then go to "Install dictionaries" and download Català, Español or English (United States).
+The APKs in the [releases](https://github.com/Pegoku/Unexpected-Keyboard/releases) are debug builds. They install as "Unexpected Keyboard (Debug)" next to the official app, with separate settings. After installing, open the app, enable the keyboard, then go to "Install dictionaries" and download Català, Español, English (United States) or English (United Kingdom).
 
 ---
 

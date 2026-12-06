@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <!-- Dictionaries downloaded from
+       https://github.com/Pegoku/Unexpected-Keyboard-dictionaries instead of
+       the upstream repository. They come with a bigrams file, used to rank
+       suggestions according to the previous word and to predict the next
+       word. Their checksums in [dictionaries.xml] are updated accordingly and
+       their sizes include the compressed bigrams file.
+       [extended_bigrams_sha256] is the base64 encoded SHA-256 of each
+       uncompressed bigrams file. -->
+  <string-array name="extended_dictionaries">
+    <item>ca</item>
+    <item>es</item>
+    <item>en_US</item>
+    <item>en_GB</item>
+  </string-array>
+  <string-array name="extended_bigrams_sha256">
+    <item>EUi3h9aoqnxVlTYz2lOJMvkqpemb6tmvnRIrIE6pjIU=</item>
+    <item>iV1wgzK5KdT7BivBzA2UibLsAhsAmR05LcU7XEZM0uc=</item>
+    <item>d7Of5MERTTAHbA3lXGRQy23gfBxD6ozJfJ9t0zI4MEM=</item>
+    <item>myq/RblUGUa4dxOb9s+l1eLBE4SdTCNDWJ+J95BCfkg=</item>
+  </string-array>
+</resources>
