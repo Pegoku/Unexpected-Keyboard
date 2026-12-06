@@ -248,7 +248,8 @@ public final class CurrentlyTypedWord
       returns [true]. */
   public static boolean is_word_char(int c)
   {
-    return Character.isLetterOrDigit(c) || (c == '\'');
+    // The middle dot is part of Catalan words like "col·legi".
+    return Character.isLetterOrDigit(c) || (c == '\'') || (c == '\u00B7');
   }
 
   public static interface Callback
