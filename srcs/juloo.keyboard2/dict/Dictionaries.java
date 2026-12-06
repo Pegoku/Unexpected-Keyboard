@@ -3,12 +3,16 @@ package juloo.keyboard2.dict;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
+import android.text.TextUtils;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -36,22 +40,40 @@ public final class Dictionaries
   }
 
   /** Load the given dictionary and set it as the current dictionary in
-      [config]. If [name] is null, unset the current dictionary. */
+      [config]. If [name] is null, unset the current dictionary. [name] can
+      also be a group of dictionaries, see [group_of_names]. The first
+      dictionary of the group that is installed is the primary dictionary, it
+      provides the emoji suggestions. */
   public void set_current_dictionary(Config config, String name)
   {
     config.current_dictionary_name = null;
     config.current_dictionary = null;
+    config.current_dictionaries = new Cdict[0];
     config.emoji_dictionary = null;
-    config.current_bigrams = null;
+    config.current_dictionaries_bigrams = new Bigrams[0];
     if (name == null)
       return;
-    Cdict[] dicts = load(name);
-    if (dicts == null)
+    List<Cdict> mains = new ArrayList<Cdict>();
+    List<Bigrams> bigrams = new ArrayList<Bigrams>();
+    for (String n : names_of_group(name))
+    {
+      Cdict[] dicts = load(n);
+      if (dicts == null)
+        continue;
+      Cdict main = find_by_name(dicts, "main");
+      if (main == null)
+        continue;
+      if (mains.isEmpty())
+        config.emoji_dictionary = find_by_name(dicts, "emoji");
+      mains.add(main);
+      bigrams.add(load_bigrams(n));
+    }
+    if (mains.isEmpty())
       return;
     config.current_dictionary_name = name;
-    config.current_dictionary = find_by_name(dicts, "main");
-    config.emoji_dictionary = find_by_name(dicts, "emoji");
-    config.current_bigrams = load_bigrams(name);
+    config.current_dictionary = mains.get(0);
+    config.current_dictionaries = mains.toArray(new Cdict[0]);
+    config.current_dictionaries_bigrams = bigrams.toArray(new Bigrams[0]);
   }
 
   /** Load the optional bigrams file installed along a dictionary, for
@@ -78,6 +100,20 @@ public final class Dictionaries
     _loaded_bigrams.put(dict_name, bg);
     return bg;
   }
+
+  /** A group of dictionaries is stored like a dictionary name, with the
+      names separated by commas. A single dictionary is a group of one. */
+  public static String group_of_names(List<String> names)
+  {
+    return TextUtils.join(GROUP_SEP, names);
+  }
+
+  public static List<String> names_of_group(String group)
+  {
+    return Arrays.asList(group.split(GROUP_SEP));
+  }
+
+  static final String GROUP_SEP = ",";
 
   /** Util for finding a dictionary by name. Returns [null] if not found. */
   public static Cdict find_by_name(Cdict[] dicts, String name)

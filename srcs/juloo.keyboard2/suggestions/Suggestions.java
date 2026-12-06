@@ -42,7 +42,7 @@ public final class Suggestions
   }
 
   /** [previous_word] is the word before [word] in the same phrase or [null].
-      It is used to rank the suggestions when the dictionary has a bigrams
+      It is used to rank the suggestions when the dictionaries have a bigrams
       file. */
   public void currently_typed_word(String word, String previous_word)
   {
@@ -54,13 +54,12 @@ public final class Suggestions
       clear();
     else
     {
-      Bigrams bg = _config.current_bigrams;
-      int context = (bg == null) ? -1 : context_index(bg, previous_word);
-      if (context >= 0)
-        query_suggestions_in_context(word, bg, context);
+      int[] contexts = contexts(previous_word);
+      if (contexts != null)
+        query_suggestions_in_context(word, contexts);
       // Ranking in context might find nothing, for example when the typed
-      // word is not in the bigrams file.
-      if (context < 0 || count == 0)
+      // word is not in the bigrams files.
+      if (contexts == null || count == 0)
         query_suggestions(word);
     }
     _callback.set_suggestions(this);
@@ -75,16 +74,44 @@ public final class Suggestions
     emoji_suggestion = null;
   }
 
+  /** The index of [previous_word] in the bigrams file of each of the current
+      dictionaries, [-1] for the dictionaries in which it can't be used as a
+      context. Returns [null] if it can't be used in any dictionary. */
+  int[] contexts(String previous_word)
+  {
+    Bigrams[] bgs = _config.current_dictionaries_bigrams;
+    int[] contexts = new int[bgs.length];
+    boolean any = false;
+    for (int d = 0; d < bgs.length; d++)
+    {
+      contexts[d] = (bgs[d] == null) ? -1 : context_index(bgs[d], previous_word);
+      any |= contexts[d] >= 0;
+    }
+    return any ? contexts : null;
+  }
+
   /** Suggest the words that most commonly follow [previous_word] when no
       word is being typed. Requires a bigrams file. */
   void predict_next_word(String previous_word)
   {
     clear();
-    Bigrams bg = _config.current_bigrams;
-    int context = (bg == null) ? -1 : context_index(bg, previous_word);
-    if (context < 0)
+    int[] contexts = contexts(previous_word);
+    if (contexts == null)
       return;
-    count = most_likely_next_words(bg, context, suggestions);
+    Bigrams[] bgs = _config.current_dictionaries_bigrams;
+    _cand_words.clear();
+    _cand_costs.clear();
+    String[] words = new String[MAX_COUNT];
+    for (int d = 0; d < bgs.length; d++)
+    {
+      if (contexts[d] < 0)
+        continue;
+      int n = most_likely_next_words(bgs[d], contexts[d], words);
+      for (int i = 0; i < n; i++)
+        add_candidate_with_cost(words[i],
+            bgs[d].cost(contexts[d], bgs[d].find(words[i])));
+    }
+    count = select_best_candidates();
     is_prediction = (count > 0);
   }
 
@@ -141,28 +168,43 @@ public final class Suggestions
       the number of suggestions. */
   int query_word(String word)
   {
-    Cdict dict = _config.current_dictionary;
+    Cdict[] dicts = _config.current_dictionaries;
+    int n = dicts.length;
     boolean first_char_upper = Character.isUpperCase(word.charAt(0));
     word = apply_substitutions(word);
-    Cdict.Result r = dict.find(word);
-    int i = 0;
-    if (r.found)
-      suggestions[i++] = dict.word(r.index);
-    // Query more results than needed as some might be duplicates. A word and
-    // its alias without diacritics both resolve to the same word.
-    int[] suffixes = dict.suffixes(r, MAX_COUNT * 2);
+    int[][] exact = new int[n][];
+    int[][] suffixes = new int[n][];
+    int exact_count = 0;
+    for (int d = 0; d < n; d++)
+    {
+      Cdict.Result r = dicts[d].find(word);
+      exact[d] = r.found ? new int[]{ r.index } : NO_RESULTS;
+      exact_count += exact[d].length;
+      // Query more results than needed as some might be duplicates. A word
+      // and its alias without diacritics both resolve to the same word.
+      suffixes[d] = dicts[d].suffixes(r, MAX_COUNT * 2);
+    }
     // Disable distance search for small words and for words containing an
     // apostrophe, to give a chance to [query_elided_word].
-    int[] dist = (word.length() < 3 || i + 1 >= MAX_COUNT
-        || word.indexOf('\'') >= 0) ? NO_RESULTS :
-      dict.distance(word, 1, MAX_COUNT * 2);
-    for (int j = 0; i < MAX_COUNT
-        && (j < suffixes.length || j < dist.length); j++)
+    boolean no_dist = word.length() < 3 || exact_count + 1 >= MAX_COUNT
+      || word.indexOf('\'') >= 0;
+    int[][] dist = new int[n][];
+    for (int d = 0; d < n; d++)
+      dist[d] = no_dist ? NO_RESULTS :
+        dicts[d].distance(word, 1, MAX_COUNT * 2);
+    // The typed word is a known word in any of the dictionaries: keep it
+    // first.
+    int i = 0;
+    for (String w : merge_by_freq(dicts, exact))
+      i = add_suggestion(w, i);
+    List<String> sfx = merge_by_freq(dicts, suffixes);
+    List<String> dst = merge_by_freq(dicts, dist);
+    for (int j = 0; i < MAX_COUNT && (j < sfx.size() || j < dst.size()); j++)
     {
-      if (suffixes.length > j)
-        i = add_suggestion(dict.word(suffixes[j]), i);
-      if (dist.length > j && i < MAX_COUNT)
-        i = add_suggestion(dict.word(dist[j]), i);
+      if (sfx.size() > j)
+        i = add_suggestion(sfx.get(j), i);
+      if (dst.size() > j && i < MAX_COUNT)
+        i = add_suggestion(dst.get(j), i);
     }
     if (first_char_upper)
       capitalize_results(suggestions, i);
@@ -170,10 +212,50 @@ public final class Suggestions
     return i;
   }
 
-  /** Add [w] at index [i] in [suggestions] unless it's already present.
-      Returns the next index. */
+  /** Merge the results obtained from several dictionaries into a list of
+      words. The order of the results of each dictionary is kept and the more
+      frequent words are picked first. In case of equal frequencies, the
+      earlier dictionaries are preferred. */
+  static List<String> merge_by_freq(Cdict[] dicts, int[][] results)
+  {
+    int n = dicts.length;
+    if (n == 1) // Fast path
+    {
+      List<String> ws = new ArrayList<String>(results[0].length);
+      for (int idx : results[0])
+        ws.add(dicts[0].word(idx));
+      return ws;
+    }
+    int[] pos = new int[n];
+    List<String> ws = new ArrayList<String>();
+    while (true)
+    {
+      int best = -1;
+      int best_freq = -1;
+      for (int d = 0; d < n; d++)
+      {
+        if (pos[d] >= results[d].length)
+          continue;
+        int f = dicts[d].freq(results[d][pos[d]]);
+        if (f > best_freq)
+        {
+          best = d;
+          best_freq = f;
+        }
+      }
+      if (best < 0)
+        return ws;
+      ws.add(dicts[best].word(results[best][pos[best]]));
+      pos[best]++;
+    }
+  }
+
+  /** Add [w] at index [i] in [suggestions] unless it's already present or
+      [suggestions] is full. Returns the next index. */
   int add_suggestion(String w, int i)
   {
+    if (i >= MAX_COUNT)
+      return i;
     for (int j = 0; j < i; j++)
       if (suggestions[j].equals(w))
         return i;
@@ -195,32 +277,90 @@ public final class Suggestions
   /** Like [query_suggestions] but rank the candidates by how likely they are
       after the previous word. Words that commonly follow the previous word
       are also suggested if they start like the typed word, even if they
-      differ in diacritics, for example "és" for "es". */
-  void query_suggestions_in_context(String typed, Bigrams bg, int context)
+      differ in diacritics, for example "és" for "es". [contexts] is the
+      result of [contexts()]. */
+  void query_suggestions_in_context(String typed, int[] contexts)
   {
-    Cdict dict = _config.current_dictionary;
+    Cdict[] dicts = _config.current_dictionaries;
+    Bigrams[] bgs = _config.current_dictionaries_bigrams;
     boolean first_char_upper = Character.isUpperCase(typed.charAt(0));
     String word = apply_substitutions(typed);
     String norm = normalize(typed);
     _cand_words.clear();
     _cand_costs.clear();
-    Cdict.Result r = dict.find(word);
-    if (r.found)
-      add_candidate(dict.word(r.index), typed, norm, bg, context);
-    for (int s : dict.suffixes(r, CONTEXT_QUERY_COUNT))
-      add_candidate(dict.word(s), typed, norm, bg, context);
-    if (word.length() >= 3)
-      for (int d : dict.distance(word, 1, CONTEXT_QUERY_COUNT))
-        add_candidate(dict.word(d), typed, norm, bg, context);
-    int end = bg.entries_start(context + 1);
-    for (int e = bg.entries_start(context); e < end; e++)
+    for (Cdict dict : dicts)
     {
-      String w = bg.word(bg.entry_word(e));
-      if (normalize(w).startsWith(norm))
-        add_candidate(w, typed, norm, bg, context);
+      Cdict.Result r = dict.find(word);
+      if (r.found)
+        add_candidate(dict.word(r.index), typed, norm, contexts);
+      for (int s : dict.suffixes(r, CONTEXT_QUERY_COUNT))
+        add_candidate(dict.word(s), typed, norm, contexts);
+      if (word.length() >= 3)
+        for (int d : dict.distance(word, 1, CONTEXT_QUERY_COUNT))
+          add_candidate(dict.word(d), typed, norm, contexts);
     }
-    // Select the best candidates. Insertion order breaks ties, which favors
-    // the dictionary order.
+    for (int d = 0; d < bgs.length; d++)
+    {
+      if (contexts[d] < 0)
+        continue;
+      Bigrams bg = bgs[d];
+      int end = bg.entries_start(contexts[d] + 1);
+      for (int e = bg.entries_start(contexts[d]); e < end; e++)
+      {
+        String w = bg.word(bg.entry_word(e));
+        if (normalize(w).startsWith(norm))
+          add_candidate(w, typed, norm, contexts);
+      }
+    }
+    int i = select_best_candidates();
+    if (first_char_upper)
+      capitalize_results(suggestions, i);
+    emoji_suggestion = query_emoji(word);
+    count = i;
+  }
+
+  /** Add a candidate unless already present. Its cost is how unlikely it is
+      after the context word plus a penalty depending on how it matches the
+      typed word. When several languages are used, the language in which the
+      word is the most likely is used. */
+  void add_candidate(String w, String typed, String typed_norm, int[] contexts)
+  {
+    if (_cand_words.contains(w))
+      return;
+    String norm = normalize(w);
+    int penalty;
+    if (w.equalsIgnoreCase(typed))
+      penalty = PENALTY_TYPED;
+    else if (norm.equals(typed_norm))
+      penalty = PENALTY_DIACRITICS;
+    else if (norm.startsWith(typed_norm))
+      penalty = PENALTY_PREFIX;
+    else
+      penalty = PENALTY_TYPO;
+    Bigrams[] bgs = _config.current_dictionaries_bigrams;
+    int cost = Bigrams.MAX_COST;
+    for (int d = 0; d < bgs.length; d++)
+      if (bgs[d] != null)
+        cost = Math.min(cost, bgs[d].cost(contexts[d], bgs[d].find(w)));
+    add_candidate_with_cost(w, cost + penalty);
+  }
+
+  void add_candidate_with_cost(String w, int cost)
+  {
+    int i = _cand_words.indexOf(w);
+    if (i < 0)
+    {
+      _cand_words.add(w);
+      _cand_costs.add(cost);
+    }
+    else if (cost < _cand_costs.get(i))
+      _cand_costs.set(i, cost);
+  }
+
+  /** Store the best candidates into [suggestions] and return their number.
+      Insertion order breaks ties, which favors the dictionary order. */
+  int select_best_candidates()
+  {
     int i = 0;
     for (; i < MAX_COUNT && i < _cand_words.size(); i++)
     {
@@ -238,32 +378,7 @@ public final class Suggestions
     }
     for (int j = i; j < MAX_COUNT; j++)
       suggestions[j] = null;
-    if (first_char_upper)
-      capitalize_results(suggestions, i);
-    emoji_suggestion = query_emoji(word);
-    count = i;
-  }
-
-  /** Add a candidate unless already present. Its cost is how unlikely it is
-      after the context word plus a penalty depending on how it matches the
-      typed word. */
-  void add_candidate(String w, String typed, String typed_norm, Bigrams bg,
-      int context)
-  {
-    if (_cand_words.contains(w))
-      return;
-    String norm = normalize(w);
-    int penalty;
-    if (w.equalsIgnoreCase(typed))
-      penalty = PENALTY_TYPED;
-    else if (norm.equals(typed_norm))
-      penalty = PENALTY_DIACRITICS;
-    else if (norm.startsWith(typed_norm))
-      penalty = PENALTY_PREFIX;
-    else
-      penalty = PENALTY_TYPO;
-    _cand_words.add(w);
-    _cand_costs.add(bg.cost(context, bg.find(w)) + penalty);
+    return i;
   }
 
   /** Index of the previous word in [bg] or [-1] if it can't be used as a

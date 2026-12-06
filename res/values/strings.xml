@@ -170,6 +170,8 @@
     <string name="dictionaries_from_file_unknown_name">Unknown dictionary name \"%s\". The file name must start with a language code from the list, for example \"ca.dict\".</string>
     <string name="candidates_status_click_to_install">Click to install a dictionary for %s</string>
     <string name="dictionary_switcher_title">Change language</string>
+    <string name="dictionary_switcher_multilingual">Multilingual</string>
+    <string name="dictionary_switcher_multilingual_title">Type in several languages</string>
     <string name="pref_physical_keyboard_behavior">When a physical keyboard is connected</string>
     <string name="pref_physical_keyboard_behavior_hide">Hide everything</string>
     <string name="pref_physical_keyboard_behavior_show">Show everything</string>
