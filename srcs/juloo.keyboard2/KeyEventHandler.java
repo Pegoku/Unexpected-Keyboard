@@ -147,6 +147,8 @@ public final class KeyEventHandler
     last_replaced_word = (old.length() == 0) ? null : old;
     last_replacement_word_len = text.length();
     last_replacement_suffix = " ";
+    last_replacement_is_autocorrect = false;
+    _autocorrected_from = null;
     _next_last_action = LastAction.SUGGESTION_ENTERED;
   }
 
@@ -310,7 +312,10 @@ public final class KeyEventHandler
       case REPLACE: send_context_menu_action(android.R.id.replaceText); break;
       case ASSIST: send_context_menu_action(android.R.id.textAssist); break;
       case AUTOFILL: send_context_menu_action(android.R.id.autofill); break;
-      case DELETE_WORD: send_key_down_up(KeyEvent.KEYCODE_DEL, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON); break;
+      case DELETE_WORD:
+        if (_autocorrected_from != null)
+          _deleted_since_autocorrect = true;
+        send_key_down_up(KeyEvent.KEYCODE_DEL, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON); break;
       case FORWARD_DELETE_WORD: send_key_down_up(KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON); break;
       case SELECTION_CANCEL: cancel_selection(); break;
       case SPACE_BAR: handle_space_bar(); break;
@@ -555,13 +560,29 @@ public final class KeyEventHandler
   int last_replacement_word_len = 0;
   /** Text added after [last_replaced_word] when undoing the replacement. */
   String last_replacement_suffix = " ";
+  /** Whether the last replacement was done by autocorrect rather than by
+      picking a suggestion. Undoing an autocorrection teaches the word. */
+  boolean last_replacement_is_autocorrect = false;
+  /** The word replaced by the last autocorrection, until the next word ends.
+      Used to detect when the user deletes the correction and types the same
+      word again. */
+  String _autocorrected_from = null;
+  /** The word before [_autocorrected_from]. */
+  String _autocorrected_prev = null;
+  /** Whether backspace was used since the last autocorrection. */
+  boolean _deleted_since_autocorrect = false;
 
   /** Implement autocorrect when enabled in the settings. */
   void handle_space_bar()
   {
     String w = autocorrection();
     if (w != null)
+    {
+      String old = _typedword.get();
+      String prev = _typedword.previous_word();
       suggestion_entered(w, true);
+      autocorrected(old, prev);
+    }
     else
       send_text(" ");
   }
@@ -578,12 +599,24 @@ public final class KeyEventHandler
       return;
     }
     String old = _typedword.get();
+    String prev = _typedword.previous_word();
     String text = w + c;
     replace_surrounding_text(old.length(), 0, text);
     last_replaced_word = old;
     last_replacement_word_len = text.length();
     last_replacement_suffix = String.valueOf(c);
     _next_last_action = LastAction.SUGGESTION_ENTERED;
+    autocorrected(old, prev);
+  }
+
+  /** The typed word [old], which followed [prev], has just been
+      autocorrected. */
+  void autocorrected(String old, String prev)
+  {
+    last_replacement_is_autocorrect = true;
+    _autocorrected_from = old;
+    _autocorrected_prev = prev;
+    _deleted_since_autocorrect = false;
   }
 
   static boolean is_autocorrect_punctuation(char c)
@@ -601,6 +634,17 @@ public final class KeyEventHandler
       [null] if autocorrect shouldn't happen. */
   String autocorrection()
   {
+    String typed = _typedword.get();
+    // The user deleted the last correction and typed the original word again.
+    boolean retyped = _deleted_since_autocorrect
+      && typed.equals(_autocorrected_from);
+    _autocorrected_from = null;
+    _deleted_since_autocorrect = false;
+    if (retyped)
+    {
+      _suggestions.word_rejected(typed, _typedword.previous_word());
+      return null;
+    }
     if (!_config.space_bar_auto_complete || _suggestions.count == 0
         || _suggestions.is_prediction
         || _typedword.is_selection_not_empty()
@@ -609,7 +653,7 @@ public final class KeyEventHandler
       return null;
     String w = _suggestions.suggestions[0];
     // Don't replace the typed word if unecessary to avoid flickering
-    return w.equals(_typedword.get()) ? null : w;
+    return w.equals(typed) ? null : w;
   }
 
   /** Undo the last autocorrect. */
@@ -618,13 +662,19 @@ public final class KeyEventHandler
     if (_last_action == LastAction.SUGGESTION_ENTERED
         && last_replaced_word != null)
     {
+      String rejected = last_replaced_word;
       replace_surrounding_text(last_replacement_word_len, 0,
           last_replaced_word + last_replacement_suffix);
       last_replaced_word = null;
+      _autocorrected_from = null;
       _next_last_action = LastAction.SUGGESTION_UNDO;
+      if (last_replacement_is_autocorrect)
+        _suggestions.word_rejected(rejected, _autocorrected_prev);
     }
     else
     {
+      if (_autocorrected_from != null)
+        _deleted_since_autocorrect = true;
       send_key_down_up(KeyEvent.KEYCODE_DEL);
     }
   }

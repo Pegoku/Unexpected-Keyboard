@@ -16,6 +16,8 @@ public final class Suggestions
   Callback _callback;
   Config _config;
   boolean _enabled;
+  /** Words learned from the user. Might be [null]. */
+  public UserDictionary user_dict = null;
 
   /** Current suggestions. The best suggestion is at index [0]. */
   public String[] suggestions = new String[MAX_COUNT];
@@ -46,6 +48,8 @@ public final class Suggestions
       file. */
   public void currently_typed_word(String word, String previous_word)
   {
+    _last_typed_word = word;
+    _last_previous_word = previous_word;
     if (!_enabled)
       return;
     if (word.length() == 0 && _config.current_dictionary != null)
@@ -56,13 +60,27 @@ public final class Suggestions
     {
       int[] contexts = contexts(previous_word);
       if (contexts != null)
-        query_suggestions_in_context(word, contexts);
+        query_suggestions_in_context(word, previous_word, contexts);
       // Ranking in context might find nothing, for example when the typed
       // word is not in the bigrams files.
       if (contexts == null || count == 0)
         query_suggestions(word);
     }
     _callback.set_suggestions(this);
+  }
+
+  String _last_typed_word = "";
+  String _last_previous_word = null;
+
+  /** The autocorrection of [word], typed after [previous_word], has been
+      undone. Refresh the suggestions as the word might not be corrected
+      anymore. */
+  public void word_rejected(String word, String previous_word)
+  {
+    if (user_dict == null)
+      return;
+    user_dict.rejected(word, previous_word);
+    currently_typed_word(_last_typed_word, _last_previous_word);
   }
 
   void clear()
@@ -168,13 +186,16 @@ public final class Suggestions
       the number of suggestions. */
   int query_word(String word)
   {
+    String typed = word;
     Cdict[] dicts = _config.current_dictionaries;
     int n = dicts.length;
     boolean first_char_upper = Character.isUpperCase(word.charAt(0));
     word = apply_substitutions(word);
+    String learned = learned_word(typed);
+    List<String> learned_sfx = learned_completions(typed);
     int[][] exact = new int[n][];
     int[][] suffixes = new int[n][];
-    int exact_count = 0;
+    int exact_count = (learned != null) ? 1 : 0;
     for (int d = 0; d < n; d++)
     {
       Cdict.Result r = dicts[d].find(word);
@@ -195,8 +216,15 @@ public final class Suggestions
     // The typed word is a known word in any of the dictionaries: keep it
     // first.
     int i = 0;
+    if (learned != null)
+      i = add_suggestion(learned, i);
     for (String w : merge_by_freq(dicts, exact))
       i = add_suggestion(w, i);
+    // The words learned from the user are suggested before the other
+    // completions but leave room for at least one of them.
+    for (String w : learned_sfx)
+      if (i < MAX_COUNT - 1)
+        i = add_suggestion(w, i);
     List<String> sfx = merge_by_freq(dicts, suffixes);
     List<String> dst = merge_by_freq(dicts, dist);
     for (int j = 0; i < MAX_COUNT && (j < sfx.size() || j < dst.size()); j++)
@@ -279,7 +307,8 @@ public final class Suggestions
       are also suggested if they start like the typed word, even if they
       differ in diacritics, for example "és" for "es". [contexts] is the
       result of [contexts()]. */
-  void query_suggestions_in_context(String typed, int[] contexts)
+  void query_suggestions_in_context(String typed, String previous_word,
+      int[] contexts)
   {
     Cdict[] dicts = _config.current_dictionaries;
     Bigrams[] bgs = _config.current_dictionaries_bigrams;
@@ -288,6 +317,8 @@ public final class Suggestions
     String norm = normalize(typed);
     _cand_words.clear();
     _cand_costs.clear();
+    for (String w : learned_completions(typed))
+      add_candidate_with_cost(w, PENALTY_PREFIX + LEARNED_COST);
     for (Cdict dict : dicts)
     {
       Cdict.Result r = dict.find(word);
@@ -312,6 +343,10 @@ public final class Suggestions
           add_candidate(w, typed, norm, contexts);
       }
     }
+    String learned = learned_word(typed);
+    if (learned != null)
+      add_candidate_with_cost(learned,
+          learned_word_cost(learned, previous_word, contexts));
     int i = select_best_candidates();
     if (first_char_upper)
       capitalize_results(suggestions, i);
@@ -343,6 +378,44 @@ public final class Suggestions
       if (bgs[d] != null)
         cost = Math.min(cost, bgs[d].cost(contexts[d], bgs[d].find(w)));
     add_candidate_with_cost(w, cost + penalty);
+  }
+
+  /** Cost given to the words learned from the user, which are not in the
+      bigrams files. About the cost of a common word. */
+  static final int LEARNED_COST = 10 * Bigrams.COST_UNIT;
+
+  /** A learned word is kept unless a candidate commonly follows the previous
+      word, for example "led" in "the lvd". It's always kept after the
+      previous words after which the user undid its autocorrection. */
+  int learned_word_cost(String learned, String previous_word, int[] contexts)
+  {
+    if (user_dict.rejected_after(learned, previous_word))
+      return 0;
+    Bigrams[] bgs = _config.current_dictionaries_bigrams;
+    for (String w : _cand_words)
+    {
+      if (w.equals(learned))
+        continue;
+      for (int d = 0; d < bgs.length; d++)
+        if (bgs[d] != null && bgs[d].has_entry(contexts[d], bgs[d].find(w)))
+          return Bigrams.MAX_COST;
+    }
+    return 0;
+  }
+
+  /** The learned word that matches the typed word, or [null]. */
+  String learned_word(String typed)
+  {
+    return (user_dict == null) ? null : user_dict.find(typed);
+  }
+
+  static final List<String> NO_WORDS = new ArrayList<String>();
+
+  /** The learned words that start like the typed word. */
+  List<String> learned_completions(String typed)
+  {
+    return (user_dict == null) ? NO_WORDS :
+      user_dict.completions(typed, MAX_COUNT - 1);
   }
 
   void add_candidate_with_cost(String w, int cost)

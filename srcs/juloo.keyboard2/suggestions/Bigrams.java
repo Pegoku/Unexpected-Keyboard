@@ -67,23 +67,38 @@ public final class Bigrams
   {
     if (index < 0)
       return MAX_COST;
-    if (context >= 0)
-    {
-      int lo = entries_start(context);
-      int hi = entries_start(context + 1) - 1;
-      while (lo <= hi)
-      {
-        int mid = (lo + hi) >>> 1;
-        int w = entry_word(mid);
-        if (w < index)
-          lo = mid + 1;
-        else if (w > index)
-          hi = mid - 1;
-        else
-          return entry_cost(mid);
-      }
-    }
+    int e = find_entry(context, index);
+    if (e >= 0)
+      return entry_cost(e);
     return Math.min(MAX_COST, unigram_cost(index) + _backoff);
+  }
+
+  /** Whether the pair of words [context] and [index] is listed in the file,
+      meaning that [index] commonly follows [context]. */
+  public boolean has_entry(int context, int index)
+  {
+    return find_entry(context, index) >= 0;
+  }
+
+  /** The entry for the word [index] after [context], or [-1]. */
+  int find_entry(int context, int index)
+  {
+    if (context < 0 || index < 0)
+      return -1;
+    int lo = entries_start(context);
+    int hi = entries_start(context + 1) - 1;
+    while (lo <= hi)
+    {
+      int mid = (lo + hi) >>> 1;
+      int w = entry_word(mid);
+      if (w < index)
+        lo = mid + 1;
+      else if (w > index)
+        hi = mid - 1;
+      else
+        return mid;
+    }
+    return -1;
   }
 
   /** Words that commonly follow [context] are the entries from
