@@ -165,9 +165,8 @@
     <item name="android:scaleType">fitCenter</item>
   </style>
   <style name="appTheme" parent="@android:style/Theme.DeviceDefault.DayNight"/>
-  <style name="settingsTheme" parent="appTheme">
-    <!-- Setting this in the activity theme so it propagate to nested
-         preference screens. -->
-    <item name="android:fitsSystemWindows">true</item>
-  </style>
+  <!-- Don't set [android:fitsSystemWindows] here: it would apply to every
+       preference row and replace their side padding with the window insets.
+       [SettingsActivity] applies it to the content root instead. -->
+  <style name="settingsTheme" parent="appTheme"/>
 </resources>
