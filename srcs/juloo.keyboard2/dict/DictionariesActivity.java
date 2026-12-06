@@ -15,6 +15,7 @@ import juloo.cdict.Cdict;
 import juloo.keyboard2.Logs;
 import juloo.keyboard2.R;
 import juloo.keyboard2.Utils;
+import juloo.keyboard2.suggestions.Bigrams;
 
 public class DictionariesActivity extends Activity
 {
@@ -84,6 +85,14 @@ public class DictionariesActivity extends Activity
           && (data[1] & 0xFF) == 0x8B)
         data = Utils.read_all_bytes(
             new GZIPInputStream(new ByteArrayInputStream(data)));
+      // Bigrams files go along a dictionary, for example "ca.bigrams".
+      if (data.length >= 4 && data[0] == 'U' && data[1] == 'K'
+          && data[2] == 'B' && data[3] == 'G')
+      {
+        Bigrams.of_bytes(data); // Check that the file can load.
+        Dictionaries.instance(this).install_bigrams(dict_name, data);
+        return true;
+      }
       Cdict.of_bytes(data); // Check that the dictionary can load.
       Dictionaries.instance(this).install(dict_name, data);
       return true;

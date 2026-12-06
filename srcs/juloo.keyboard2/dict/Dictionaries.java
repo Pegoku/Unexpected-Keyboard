@@ -160,6 +160,16 @@ public final class Dictionaries
     set_installed(dict_name);
   }
 
+  /** Install the bigrams file that goes along an installed dictionary. */
+  public void install_bigrams(String dict_name, byte[] data) throws IOException
+  {
+    FileOutputStream outp = _context.openFileOutput(dict_name + ".bigrams",
+        Context.MODE_PRIVATE);
+    outp.write(data);
+    outp.close();
+    _loaded_bigrams.remove(dict_name);
+  }
+
   /** Return the absolute path used to store the dictionary with the given
       name. Return the same result whether the dictionary is installed or not. */
   public File get_install_location(String dict_name)
