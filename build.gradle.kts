@@ -143,6 +143,17 @@ val genMethodXml by tasks.registering(Exec::class) {
   commandLine("python", "gen_method_xml.py")
 }
 
+val genSpellcheckerXml by tasks.registering(Exec::class) {
+  val out = projectDir.resolve("res/xml/spellchecker.xml")
+  inputs.file(projectDir.resolve("gen_spellchecker_xml.py"))
+  inputs.file(projectDir.resolve("res/values/dictionaries.xml"))
+  outputs.file(out)
+  doFirst { println("\nGenerating res/xml/spellchecker.xml") }
+  doFirst { standardOutput = FileOutputStream(out) }
+  workingDir = projectDir
+  commandLine("python", "gen_spellchecker_xml.py")
+}
+
 val checkKeyboardLayouts by tasks.registering(Exec::class) {
   inputs.dir(projectDir.resolve("srcs/layouts"))
   inputs.file(projectDir.resolve("srcs/juloo.keyboard2/KeyValue.java"))
@@ -167,7 +178,7 @@ val compileComposeSequences by tasks.registering(Exec::class) {
 }
 
 tasks.withType(Test::class).configureEach {
-  dependsOn(genLayoutsList, checkKeyboardLayouts, compileComposeSequences, genMethodXml)
+  dependsOn(genLayoutsList, checkKeyboardLayouts, compileComposeSequences, genMethodXml, genSpellcheckerXml)
 }
 
 val initDebugKeystore by tasks.registering(Exec::class) {
@@ -195,5 +206,5 @@ tasks.named("preBuild") {
   // Gradle) but doesn't create a dependency. These rules update files that are
   // checked in the repository that don't need to be updated during regular
   // builds.
-  mustRunAfter(genEmojis, genLayoutsList, compileComposeSequences, genMethodXml)
+  mustRunAfter(genEmojis, genLayoutsList, compileComposeSequences, genMethodXml, genSpellcheckerXml)
 }

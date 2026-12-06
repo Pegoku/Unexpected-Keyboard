@@ -216,7 +216,7 @@ public final class Suggestions
       words. The order of the results of each dictionary is kept and the more
       frequent words are picked first. In case of equal frequencies, the
       earlier dictionaries are preferred. */
-  static List<String> merge_by_freq(Cdict[] dicts, int[][] results)
+  public static List<String> merge_by_freq(Cdict[] dicts, int[][] results)
   {
     int n = dicts.length;
     if (n == 1) // Fast path
@@ -434,7 +434,7 @@ public final class Suggestions
   /** Apply the same substitutions that were used when building the
       dictionaries to find word aliases. This catches missing diacritics for
       example. */
-  static String apply_substitutions(String w)
+  public static String apply_substitutions(String w)
   {
     StringBuilder b = new StringBuilder(w);
     int len = w.length();

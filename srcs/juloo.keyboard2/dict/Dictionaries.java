@@ -26,7 +26,7 @@ import juloo.keyboard2.Utils;
 /** Manage and load installed dictionaries. */
 public final class Dictionaries
 {
-  public static Dictionaries instance(Context ctx)
+  public static synchronized Dictionaries instance(Context ctx)
   {
     if (_instance == null)
     {
@@ -78,7 +78,7 @@ public final class Dictionaries
 
   /** Load the optional bigrams file installed along a dictionary, for
       example 'ca.bigrams' along 'ca.dict'. Returns [null] if there is none. */
-  Bigrams load_bigrams(String dict_name)
+  synchronized Bigrams load_bigrams(String dict_name)
   {
     if (_loaded_bigrams.containsKey(dict_name))
       return _loaded_bigrams.get(dict_name);
@@ -126,7 +126,7 @@ public final class Dictionaries
 
   /** Load an installed dictionary. Return [null] if the requested dictionary
       is not installed or the dictionary couldn't be loaded. */
-  public Cdict[] load(String dict_name)
+  public synchronized Cdict[] load(String dict_name)
   {
     if (_loaded_dictionaries.containsKey(dict_name))
       return _loaded_dictionaries.get(dict_name);
@@ -161,7 +161,7 @@ public final class Dictionaries
   }
 
   /** Install the bigrams file that goes along an installed dictionary. */
-  public void install_bigrams(String dict_name, byte[] data) throws IOException
+  public synchronized void install_bigrams(String dict_name, byte[] data) throws IOException
   {
     FileOutputStream outp = _context.openFileOutput(dict_name + ".bigrams",
         Context.MODE_PRIVATE);
@@ -179,7 +179,7 @@ public final class Dictionaries
 
   /** Declare a dictionary as installed. A dictionary file must exist at the
       path returned by [get_install_location(dict_name)]. */
-  public void set_installed(String dict_name)
+  public synchronized void set_installed(String dict_name)
   {
     _installed_dictionaries.add(dict_name);
     _loaded_dictionaries.remove(dict_name);
@@ -187,7 +187,7 @@ public final class Dictionaries
     save();
   }
 
-  public void uninstall(String dict_name)
+  public synchronized void uninstall(String dict_name)
   {
     _context.deleteFile(dict_file_name(dict_name));
     _context.deleteFile(dict_name + ".bigrams");
