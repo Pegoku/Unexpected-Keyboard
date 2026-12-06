@@ -1,5 +1,18 @@
 # Unexpected Keyboard [<img src="https://hosted.weblate.org/widget/unexpected-keyboard/svg-badge.svg" alt="État de la traduction" />](https://hosted.weblate.org/engage/unexpected-keyboard/)
 
+## About this fork
+
+This branch (`all-fixes`) is [Unexpected Keyboard](https://github.com/Julow/Unexpected-Keyboard) with these changes, most of them proposed upstream:
+
+- **Context aware suggestions** ([#1504](https://github.com/Julow/Unexpected-Keyboard/pull/1504)): suggestions are ranked using the previous word, so `es` becomes *és* after *acció* in Catalan.
+- **Next word prediction** ([#1526](https://github.com/Julow/Unexpected-Keyboard/pull/1526)): after a word, the suggestion bar shows the words that usually follow it.
+- **Multilingual typing** ([#1525](https://github.com/Julow/Unexpected-Keyboard/pull/1525)): suggestions from several dictionaries at once. Use the globe in the suggestion bar, then "Multilingual".
+- **Autocorrect before punctuation** ([#1505](https://github.com/Julow/Unexpected-Keyboard/pull/1505)): `. , ; : ! ?` autocorrect the word like the space bar.
+- **Better Catalan, Spanish and English dictionaries**, downloaded from [Pegoku/Unexpected-Keyboard-dictionaries](https://github.com/Pegoku/Unexpected-Keyboard-dictionaries) together with the word pair files used by the two first features. Other languages are downloaded from the upstream repository.
+- Suggestions for words after an elided article (`l'any`, `d'anar`), words with a middle dot (`col·legi`), no duplicated suggestions, and an "Install from a file" button for dictionaries and word pair files.
+
+The APKs in the [releases](https://github.com/Pegoku/Unexpected-Keyboard/releases) are debug builds. They install as "Unexpected Keyboard (Debug)" next to the official app, with separate settings. After installing, open the app, enable the keyboard, then go to "Install dictionaries" and download Català, Español or English (United States).
+
 ---
 
 ⚠️ Google wants to kill the open-source Android community.
