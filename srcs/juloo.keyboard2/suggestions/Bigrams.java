@@ -13,6 +13,8 @@ public final class Bigrams
 {
   /** Optional longer contexts for this vocabulary, shared by English variants. */
   public Phrases phrases;
+  /** Optional spelling choices keyed by previous word and full typed word. */
+  public Phrases accents;
 
   /** Cost of a word that is not in the file. */
   public static final int MAX_COST = 255;

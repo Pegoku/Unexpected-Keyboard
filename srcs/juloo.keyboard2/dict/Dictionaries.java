@@ -94,6 +94,8 @@ public final class Dictionaries
         bg = Bigrams.of_bytes(Utils.read_all_bytes(inp));
         inp.close();
         bg.phrases = load_phrases(dict_name);
+        if (dict_name.equals("es"))
+          bg.accents = load_table("es.accents");
       }
       catch (Exception e)
       {
@@ -112,9 +114,14 @@ public final class Dictionaries
       name = "en";
     else if (!name.equals("ca") && !name.equals("es"))
       return null;
+    return load_table(name + ".phrases");
+  }
+
+  private Phrases load_table(String name)
+  {
     if (!_phrases.containsKey(name))
     {
-      try (InputStream in = _context.getAssets().open(name + ".phrases"))
+      try (InputStream in = _context.getAssets().open(name))
       {
         _phrases.put(name, new Phrases(Utils.read_all_bytes(in)));
       }

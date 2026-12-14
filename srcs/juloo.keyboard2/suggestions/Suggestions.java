@@ -3,6 +3,7 @@ package juloo.keyboard2.suggestions;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.Config;
@@ -464,6 +465,8 @@ public final class Suggestions
       if (contexts[d] < 0)
         continue;
       Bigrams bg = bgs[d];
+      if (bg.accents != null)
+        add_accent_choice(bg.accents, previous_word, typed, _penalties[d]);
       int end = bg.entries_start(contexts[d] + 1);
       for (int e = bg.entries_start(contexts[d]); e < end; e++)
       {
@@ -482,6 +485,19 @@ public final class Suggestions
       capitalize_results(suggestions, i);
     emoji_suggestion = query_emoji(word);
     count = i;
+  }
+
+  /** Match the literal spelling so a typed accent never triggers a
+      replacement here. The table already includes the diacritic cost. */
+  void add_accent_choice(Phrases accents, String previous, String typed, int penalty)
+  {
+    String entry = accents.lookup(previous.toLowerCase(Locale.ROOT) + " "
+        + typed.toLowerCase(Locale.ROOT));
+    if (entry == null)
+      return;
+    int sep = entry.lastIndexOf(' ');
+    add_candidate_with_cost(entry.substring(0, sep),
+        Integer.parseInt(entry.substring(sep + 1)) + penalty * Bigrams.COST_UNIT);
   }
 
   /** Add a candidate unless already present. Its cost is how unlikely it is

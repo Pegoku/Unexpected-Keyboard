@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Sorted UTF-8 rows from gen_phrases.py. Keep just the line offsets in
+/** Sorted UTF-8 rows of predictions or accent choices. Keep just the line offsets in
     memory alongside the file and decode only matching rows. */
 public final class Phrases
 {
@@ -52,7 +52,7 @@ public final class Phrases
     return result;
   }
 
-  private String lookup(String context)
+  String lookup(String context)
   {
     byte[] key = (context + "\t").getBytes(StandardCharsets.UTF_8);
     int lo = 0, hi = offsets.length - 2;
