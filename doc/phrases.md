@@ -53,3 +53,33 @@ The counts come from [OpenSubtitles](https://www.opensubtitles.org/) via
 See P. Lison and J. Tiedemann, “OpenSubtitles2016: Extracting Large Parallel
 Corpora from Movie and TV Subtitles”, LREC 2016, and J. Tiedemann,
 “Parallel Data, Tools and Interfaces in OPUS”, LREC 2012.
+
+## Spanish accent choices
+
+The downloadable model keeps up to 400 followers per word. This can drop
+both spellings of a less common pair such as “el envío” and “el envió”.
+The separate `assets/es.accents` table uses the previous word and a complete
+unaccented spelling as its lookup key. Its value is a candidate and a cost
+that already includes the accent penalty. These rows do not predict the
+next word or change suggestions for partially typed prefixes.
+
+Rebuild from the same word list, bigrams and corpora used by the
+[Spanish dictionary](https://github.com/Pegoku/Unexpected-Keyboard-dictionaries)
+with Python and NumPy installed.
+
+```sh
+python3 scripts/gen_spanish_accents.py ../unexpected-keyboard-dictionaries
+```
+
+The generator groups lowercase words of at least three letters that differ
+only in acute accents. It counts them after common Spanish context words,
+weighting subtitles and Tatoeba three times as heavily as Wikipedia. It
+requires at least 30 weighted occurrences and a 90% majority. For a missing
+or misranked winner it keeps the original score or gives it a quarter-bit
+lead over the strongest competing spelling, whichever costs less.
+
+The table is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+It uses the dictionary's vocabulary, Spanish Wikipedia (2023-11-01),
+OpenSubtitles v2024 as credited above and Tatoeba contributors via OPUS
+(2023-04-12, CC BY 2.0 FR). See the
+[dictionary source credits](https://github.com/Pegoku/Unexpected-Keyboard-dictionaries#sources-and-licenses).
