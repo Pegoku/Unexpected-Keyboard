@@ -44,6 +44,26 @@ public class CurrentlyTypedWordTest
   }
 
   @Test
+  public void sentence_words()
+  {
+    CurrentlyTypedWord w = typed("Old text. I ", "don't", " know,  ");
+    check("", null, w);
+    String[] words = w.sentence_words();
+    assertArrayEquals(new String[]{"know", "don't", "I"}, words);
+    w.typed("ye");
+    assertSame(words, w.sentence_words());
+    w.typed("t! Bon dia ");
+    assertArrayEquals(new String[]{"dia", "Bon"}, w.sentence_words());
+    w.set_current_word("a long line\nnew text");
+    assertArrayEquals(new String[]{"new"}, w.sentence_words());
+    w.set_current_word((CharSequence)null);
+    assertEquals(0, w.sentence_words().length);
+    w.typed("one ".repeat(20) + "last ");
+    assertEquals(CurrentlyTypedWord.MAX_SENTENCE_WORDS, w.sentence_words().length);
+    assertEquals("last", w.sentence_words()[0]);
+  }
+
+  @Test
   public void editor_text()
   {
     CurrentlyTypedWord w = typed();

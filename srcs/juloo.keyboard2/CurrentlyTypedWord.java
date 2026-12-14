@@ -6,7 +6,6 @@ import android.view.KeyEvent;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.SurroundingText;
-import java.util.List;
 
 /** Keep track of the word being typed. This also tracks whether the selection
     is empty. */
@@ -21,6 +20,12 @@ public final class CurrentlyTypedWord
   /** The word before the current word if they are separated by a space or a
       hyphen, [null] otherwise. */
   String _prev_w = null;
+  // Replace the snapshot only at word boundaries so suggestions can reuse
+  // the language estimate while the user types the next word.
+  static final String[] NO_WORDS = new String[0];
+  static final int MAX_SENTENCE_WORDS = 12;
+  String[] _sentence = NO_WORDS;
+  boolean _track_sentence = true;
   /** This can be disabled if the editor doesn't support looking at the text
       before the cursor. */
   boolean _enabled = false;
@@ -55,6 +60,12 @@ public final class CurrentlyTypedWord
     return _has_selection ? null : _prev_w;
   }
 
+  /** Completed words in the current sentence, newest first. Read only. */
+  public String[] sentence_words()
+  {
+    return _has_selection ? NO_WORDS : _sentence;
+  }
+
   public boolean is_selection_not_empty()
   {
     return _has_selection;
@@ -71,10 +82,13 @@ public final class CurrentlyTypedWord
     _ic = ic;
     _enabled = true;
     EditorConfig e = conf.editor_config;
+    _track_sentence = conf.suggestions_enabled && e.should_show_candidates_view;
     _has_selection = e.initial_sel_start != e.initial_sel_end;
     _cursor = e.initial_sel_start;
     _w_cursor = 0;
-    if (!_has_selection)
+    if (_has_selection)
+      set_current_word("");
+    else
     {
       set_current_word(e.initial_text_before_cursor);
       _w_cursor = (e.initial_text_after_cursor == null) ? 0 :
@@ -196,13 +210,25 @@ public final class CurrentlyTypedWord
       like punctuation start a new phrase. */
   void word_separator_typed(CharSequence word, int sep)
   {
-    if (sep == ' ' || sep == '-' || sep == '\u00A0')
-    {
-      if (word.length() > 0)
-        _prev_w = word.toString();
-    }
-    else
+    String completed = word.length() == 0 ? null : word.toString();
+    if (sep != ' ' && sep != '-' && sep != '\u00A0')
       _prev_w = null;
+    else if (completed != null)
+      _prev_w = completed;
+    if (!_track_sentence)
+      return;
+    if (sep == '.' || sep == '!' || sep == '?' || sep == '\n'
+        || sep == '\r' || sep == '…' || sep == '。' || sep == '！'
+        || sep == '？' || sep == '؟' || sep == '।')
+      _sentence = NO_WORDS;
+    else if (completed != null)
+    {
+      int n = Math.min(_sentence.length, MAX_SENTENCE_WORDS - 1);
+      String[] words = new String[n + 1];
+      System.arraycopy(_sentence, 0, words, 1, n);
+      words[0] = completed;
+      _sentence = words;
+    }
   }
 
   /** Index after the first word in [s] if [s] has been truncated by the
@@ -271,6 +297,7 @@ public final class CurrentlyTypedWord
   {
     _w.setLength(0);
     _prev_w = null;
+    _sentence = NO_WORDS;
     if (text_before_cursor == null)
       return;
     int saved_cursor = _cursor;
@@ -286,6 +313,7 @@ public final class CurrentlyTypedWord
   {
     _w.setLength(0);
     _prev_w = null;
+    _sentence = NO_WORDS;
     if (st == null)
       return;
     int saved_cursor = _cursor;
