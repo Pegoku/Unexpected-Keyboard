@@ -47,11 +47,14 @@ public final class UserDictionary
             }
           });
     }
+    if (_instance.history == null)
+      _instance.history = HistoryFile.open(ctx);
     return _instance;
   }
 
   static UserDictionary _instance = null;
 
+  TypingHistory history;
   final Storage _storage;
   // A single typo is never written to storage.
   final LinkedHashSet<String> _seen = new LinkedHashSet<>();
@@ -186,6 +189,8 @@ public final class UserDictionary
 
   public void remove(String word)
   {
+    if (history != null)
+      history.forget(word);
     _seen.remove(word);
     _counts.remove(word);
     _learned.remove(key(word));
