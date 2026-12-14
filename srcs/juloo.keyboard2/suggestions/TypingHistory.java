@@ -18,6 +18,14 @@ final class TypingHistory
     return word.toLowerCase(Locale.ROOT);
   }
 
+  // A single letter can introduce a phrase ("I like", "a casa") even
+  // though we never add single letters to the learned vocabulary.
+  static boolean valid_context(String word)
+  {
+    return word.length() == 1 ? Character.isLetter(word.charAt(0))
+      : UserDictionary.learnable(word);
+  }
+
   static final class Usage
   {
     final String word, prefix;
@@ -60,7 +68,7 @@ final class TypingHistory
         for (int i = 2; i + 1 < fields.length && u.after.size() < MAX_CONTEXTS; i += 2)
         {
           int n = Integer.parseInt(fields[i + 1]);
-          if (n >= 2 && n <= u.count && UserDictionary.learnable(fields[i]))
+          if (n >= 2 && n <= u.count && valid_context(fields[i]))
             u.after.put(fields[i], n);
         }
         words.put(key(u.word), u);

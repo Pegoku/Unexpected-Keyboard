@@ -39,6 +39,7 @@ public final class Suggestions
 
   public void started()
   {
+    _last_committed = null;
     _sentence = new String[0];
     _phrase_length = 0;
     _dicts = null;
@@ -94,6 +95,7 @@ public final class Suggestions
   final List<Map<String, Integer>> _phrases = new ArrayList<>();
   String _last_typed_word = "";
   String _last_previous_word = null;
+  String _last_committed;
 
   boolean can_learn()
   {
@@ -101,17 +103,76 @@ public final class Suggestions
       && _config.editor_config.allow_learning && user_dict != null;
   }
 
-  /** Called once for a completed word typed directly on this keyboard. */
-  public void word_committed(String word)
+  /** Count direct input and explicit selections. Only use a previous word
+      that was itself committed by the user in this editor. */
+  public void word_committed(String word, String previous, boolean selected)
   {
+    String context = _last_committed;
+    _last_committed = null;
     if (!can_learn() || _config.current_dictionary == null
-        || !UserDictionary.learnable(word))
+        || !TypingHistory.valid_context(word))
       return;
-    String key = normalize(word);
+    _last_committed = word;
+    if (word.length() == 1)
+      return;
+    if (!selected && !word_in_dictionary(normalize(word)))
+      user_dict.typed_unknown(word);
+    if (user_dict.history != null)
+      user_dict.history.record(UserDictionary.canonical(word),
+          previous != null && previous.equalsIgnoreCase(context) ? context : null);
+  }
+
+  boolean word_in_dictionary(String key)
+  {
     for (Cdict dict : _config.current_dictionaries)
       if (dict.find(key).found)
-        return;
-    user_dict.typed_unknown(word);
+        return true;
+    return false;
+  }
+
+  /** Include favorites even when they fall outside the small set of
+      completions returned by a dictionary. Empty prefix predicts a word. */
+  void personal_candidates(String typed, String previous)
+  {
+    if (can_learn() && user_dict.history != null)
+      add_personal_candidates(user_dict.history, typed, previous);
+  }
+
+  void add_personal_candidates(TypingHistory history, String typed, String previous)
+  {
+    boolean prediction = typed.isEmpty();
+    if (prediction && previous == null)
+      return;
+    String prefix = normalize(typed);
+    String context = previous == null ? null : TypingHistory.key(previous);
+    for (TypingHistory.Usage u : history.words.values())
+    {
+      if (u.count < 2 || !u.prefix.startsWith(prefix)
+          || u.prefix.length() <= prefix.length())
+        continue;
+      int cost = u.cost(context, prediction);
+      if (cost == Bigrams.MAX_COST)
+        continue;
+      if (!prediction)
+        cost += PENALTY_PREFIX;
+      String learned = user_dict.find(u.word);
+      if (learned != null && learned.equalsIgnoreCase(u.word))
+        add_candidate_with_cost(learned, cost);
+      else
+      {
+        // Check the spelling and language before reusing a word learned
+        // under a different dictionary selection.
+        for (int d = 0; d < _dicts.length; d++)
+        {
+          Cdict.Result r = _dicts[d].find(u.prefix);
+          if (!r.found)
+            continue;
+          String w = _dicts[d].word(r.index);
+          if (w.equalsIgnoreCase(u.word))
+            add_candidate_with_cost(w, cost + _penalties[d] * Bigrams.COST_UNIT);
+        }
+      }
+    }
   }
 
   /** The autocorrection of [word], typed after [previous_word], has been
@@ -152,18 +213,17 @@ public final class Suggestions
   }
 
   /** Suggest the words that most commonly follow [previous_word] when no
-      word is being typed. Requires a bigrams file. */
+      word is being typed. Personal pairs also work without a bigrams file. */
   void predict_next_word(String previous_word)
   {
     clear();
     int[] contexts = contexts(previous_word);
-    if (contexts == null)
-      return;
     Bigrams[] bgs = _config.current_dictionaries_bigrams;
     _cand_words.clear();
     _cand_costs.clear();
+    personal_candidates("", previous_word);
     String[] words = new String[MAX_COUNT];
-    for (int d = 0; d < bgs.length; d++)
+    for (int d = 0; contexts != null && d < bgs.length; d++)
     {
       for (Map.Entry<String, Integer> entry : _phrases.get(d).entrySet())
         add_candidate_with_cost(entry.getKey(),
@@ -267,6 +327,18 @@ public final class Suggestions
       i = add_suggestion(learned, i);
     for (String w : merge_by_freq(dicts, exact, _penalties))
       i = add_suggestion(w, i);
+    // Reserve one slot for a frequent completion after exact matches.
+    if (i < MAX_COUNT - 1)
+    {
+      _cand_words.clear();
+      _cand_costs.clear();
+      personal_candidates(typed, _last_previous_word);
+      if (!_cand_words.isEmpty())
+      {
+        int best = _cand_costs.indexOf(Collections.min(_cand_costs));
+        i = add_suggestion(_cand_words.get(best), i);
+      }
+    }
     // The words learned from the user are suggested before the other
     // completions but leave room for at least one of them.
     for (String w : learned_sfx)
@@ -400,6 +472,7 @@ public final class Suggestions
           add_candidate(w, typed, norm, contexts);
       }
     }
+    personal_candidates(typed, previous_word);
     String learned = learned_word(typed);
     if (learned != null)
       add_candidate_with_cost(learned,

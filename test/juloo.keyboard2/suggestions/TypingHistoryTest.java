@@ -44,6 +44,35 @@ public class TypingHistoryTest
   }
 
   @Test
+  public void personalized_ranking()
+  {
+    UserDictionary dictionary = new UserDictionary(new UserDictionaryTest.MemStorage());
+    dictionary.add("café");
+    dictionary.add("cake");
+    history.record("café", "I");
+    history.record("café", "I");
+    history.record("cake", "more");
+    history.record("cake", "more");
+    history.record("cake", "more");
+    dictionary.history = new TypingHistory(history.serialize(), () -> {});
+    Suggestions s = new Suggestions(null, null);
+    s.user_dict = dictionary;
+    s.add_personal_candidates(dictionary.history, "ca", "I");
+    assertEquals(2, s.select_best_candidates());
+    assertEquals("café", s.suggestions[0]);
+    s._cand_words.clear();
+    s._cand_costs.clear();
+    s.add_personal_candidates(dictionary.history, "", "more");
+    assertEquals(1, s.select_best_candidates());
+    assertEquals("cake", s.suggestions[0]);
+    dictionary.remove("cake");
+    s._cand_words.clear();
+    s._cand_costs.clear();
+    s.add_personal_candidates(dictionary.history, "", "more");
+    assertEquals(0, s.select_best_candidates());
+  }
+
+  @Test
   public void invalid_rows()
   {
     history = new TypingHistory("broken\ntest\tbad\nword\t4\n123\t5\n", () -> {});

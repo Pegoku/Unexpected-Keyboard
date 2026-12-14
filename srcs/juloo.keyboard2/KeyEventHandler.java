@@ -136,16 +136,19 @@ public final class KeyEventHandler
   @Override
   public void suggestion_entered(String text)
   {
-    suggestion_entered(text, _config.suggestions_add_space);
+    String previous = _typedword.previous_word();
+    if (suggestion_entered(text, _config.suggestions_add_space) && !_in_macro)
+      _suggestions.word_committed(text, previous, true);
   }
 
-  public void suggestion_entered(String text, boolean add_space_after)
+  boolean suggestion_entered(String text, boolean add_space_after)
   {
     if (add_space_after)
       text = text + " ";
     String old = _typedword.get();
     int cur_rel = _typedword.cursor_relative();
-    replace_surrounding_text(old.length() + cur_rel, -cur_rel, text);
+    if (!replace_surrounding_text(old.length() + cur_rel, -cur_rel, text))
+      return false;
     // A predicted word doesn't replace anything, backspace deletes normally.
     last_replaced_word = (old.length() == 0) ? null : old;
     last_replacement_word_len = text.length();
@@ -153,6 +156,7 @@ public final class KeyEventHandler
     last_replacement_is_autocorrect = false;
     _autocorrected_from = null;
     _next_last_action = LastAction.SUGGESTION_ENTERED;
+    return true;
   }
 
   @Override
@@ -282,23 +286,24 @@ public final class KeyEventHandler
     boolean committed = conn.commitText(text, 1);
     if (committed && direct && _typedword._typed_here
         && (text.equals(" ") || is_autocorrect_punctuation(text.charAt(0))))
-      _suggestions.word_committed(_typedword.get());
+      _suggestions.word_committed(_typedword.get(), _typedword.previous_word(), false);
     _autocap.typed(text);
     _typedword.typed(text, direct && committed);
   }
 
-  void replace_surrounding_text(int remove_before, int remove_after,
+  boolean replace_surrounding_text(int remove_before, int remove_after,
       String new_text)
   {
     InputConnection conn = _recv.getCurrentInputConnection();
     if (conn == null)
-      return;
+      return false;
     conn.beginBatchEdit();
     conn.deleteSurroundingText(remove_before, remove_after);
-    conn.commitText(new_text, 1);
+    boolean committed = conn.commitText(new_text, 1);
     _typedword.remove_surrounding_text(remove_before, remove_after);
     _typedword.typed(new_text);
     conn.endBatchEdit();
+    return committed;
   }
 
   /** See {!InputConnection.performContextMenuAction}. */
@@ -596,8 +601,8 @@ public final class KeyEventHandler
     {
       String old = _typedword.get();
       String prev = _typedword.previous_word();
-      suggestion_entered(w, true);
-      autocorrected(old, prev);
+      if (suggestion_entered(w, true))
+        autocorrected(old, prev);
     }
     else
       send_text(" ", true);
