@@ -1,7 +1,9 @@
 package juloo.keyboard2.suggestions;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.Config;
 import juloo.keyboard2.ComposeKey;
@@ -38,6 +40,7 @@ public final class Suggestions
   public void started()
   {
     _sentence = new String[0];
+    _phrase_length = 0;
     _dicts = null;
     _enabled = _config.editor_config.should_show_candidates_view;
     clear();
@@ -47,18 +50,25 @@ public final class Suggestions
       It is used to rank the suggestions when the dictionaries have a bigrams
       file. */
   public void currently_typed_word(String word, String previous_word,
-      String[] sentence)
+      String[] sentence, int phrase_length)
   {
     _last_typed_word = word;
     _last_previous_word = previous_word;
     if (!_enabled)
       return;
-    if (_sentence != sentence || _dicts != _config.current_dictionaries)
+    if (_sentence != sentence || _dicts != _config.current_dictionaries
+        || _phrase_length != phrase_length)
     {
       _sentence = sentence;
       _dicts = _config.current_dictionaries;
-      _penalties = LanguageBias.penalties(sentence,
-          _config.current_dictionaries_bigrams, _dicts);
+      _phrase_length = phrase_length;
+      Bigrams[] bgs = _config.current_dictionaries_bigrams;
+      _penalties = LanguageBias.penalties(sentence, bgs, _dicts);
+      _phrases.clear();
+      for (Bigrams bg : bgs)
+        _phrases.add(phrase_length >= 2 && bg != null && bg.phrases != null
+            ? bg.phrases.predictions(sentence, phrase_length)
+            : Collections.emptyMap());
     }
     if (word.length() == 0 && _config.current_dictionary != null)
       predict_next_word(previous_word);
@@ -80,6 +90,8 @@ public final class Suggestions
   String[] _sentence;
   Cdict[] _dicts;
   int[] _penalties;
+  int _phrase_length;
+  final List<Map<String, Integer>> _phrases = new ArrayList<>();
   String _last_typed_word = "";
   String _last_previous_word = null;
 
@@ -91,7 +103,8 @@ public final class Suggestions
     if (user_dict == null)
       return;
     user_dict.rejected(word, previous_word);
-    currently_typed_word(_last_typed_word, _last_previous_word, _sentence);
+    currently_typed_word(_last_typed_word, _last_previous_word, _sentence,
+        _phrase_length);
   }
 
   void clear()
@@ -114,7 +127,7 @@ public final class Suggestions
     for (int d = 0; d < bgs.length; d++)
     {
       contexts[d] = (bgs[d] == null) ? -1 : context_index(bgs[d], previous_word);
-      any |= contexts[d] >= 0;
+      any |= contexts[d] >= 0 || !_phrases.get(d).isEmpty();
     }
     return any ? contexts : null;
   }
@@ -133,6 +146,9 @@ public final class Suggestions
     String[] words = new String[MAX_COUNT];
     for (int d = 0; d < bgs.length; d++)
     {
+      for (Map.Entry<String, Integer> entry : _phrases.get(d).entrySet())
+        add_candidate_with_cost(entry.getKey(),
+            entry.getValue() + _penalties[d] * Bigrams.COST_UNIT);
       if (contexts[d] < 0)
         continue;
       int n = most_likely_next_words(bgs[d], contexts[d], words);
@@ -351,6 +367,9 @@ public final class Suggestions
     }
     for (int d = 0; d < bgs.length; d++)
     {
+      for (String w : _phrases.get(d).keySet())
+        if (normalize(w).startsWith(norm))
+          add_candidate(w, typed, norm, contexts);
       if (contexts[d] < 0)
         continue;
       Bigrams bg = bgs[d];
@@ -395,8 +414,12 @@ public final class Suggestions
     int cost = Bigrams.MAX_COST;
     for (int d = 0; d < bgs.length; d++)
       if (bgs[d] != null)
-        cost = Math.min(cost, bgs[d].cost(contexts[d], bgs[d].find(w))
-            + _penalties[d] * Bigrams.COST_UNIT);
+      {
+        int pair = bgs[d].cost(contexts[d], bgs[d].find(w));
+        Integer phrase = _phrases.get(d).get(w);
+        int score = phrase == null ? pair : Math.min(pair, phrase);
+        cost = Math.min(cost, score + _penalties[d] * Bigrams.COST_UNIT);
+      }
     add_candidate_with_cost(w, cost + penalty);
   }
 

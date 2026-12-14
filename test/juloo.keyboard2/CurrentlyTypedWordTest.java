@@ -64,6 +64,21 @@ public class CurrentlyTypedWordTest
   }
 
   @Test
+  public void phrase_length()
+  {
+    CurrentlyTypedWord w = typed("I think we should ");
+    assertEquals(3, w.phrase_length());
+    w.typed(", ");
+    assertEquals(0, w.phrase_length());
+    assertEquals(4, w.sentence_words().length);
+    w.typed("you  know ");
+    assertEquals(2, w.phrase_length());
+    w.set_current_word("Yes. Now ");
+    assertEquals(1, w.phrase_length());
+    assertEquals(1, w.sentence_words().length);
+  }
+
+  @Test
   public void editor_text()
   {
     CurrentlyTypedWord w = typed();

@@ -5,8 +5,8 @@
 This branch (`all-fixes`) is [Unexpected Keyboard](https://github.com/Julow/Unexpected-Keyboard) with these changes, most of them proposed upstream:
 
 - **Context aware suggestions** ([#1504](https://github.com/Julow/Unexpected-Keyboard/pull/1504)): suggestions are ranked using the previous word, so `es` becomes *és* after *acció* in Catalan.
-- **Next word prediction** ([#1526](https://github.com/Julow/Unexpected-Keyboard/pull/1526)): after a word, the suggestion bar shows the words that usually follow it.
-- **Multilingual typing** ([#1525](https://github.com/Julow/Unexpected-Keyboard/pull/1525)): suggestions from several dictionaries at once. Use the globe in the suggestion bar, then "Multilingual".
+- **Next word prediction** ([#1526](https://github.com/Julow/Unexpected-Keyboard/pull/1526)): the suggestion bar uses up to three preceding words in Catalan, Spanish and US/UK English. For example, “I want to” suggests “see”, “talk” and “know”. [How the phrase models are built](doc/phrases.md).
+- **Multilingual typing** ([#1525](https://github.com/Julow/Unexpected-Keyboard/pull/1525)): suggestions from several dictionaries at once. The last 12 completed words in the current sentence favor languages you are using. Other languages remain available. Use the globe in the suggestion bar, then "Multilingual".
 - **Autocorrect before punctuation** ([#1505](https://github.com/Julow/Unexpected-Keyboard/pull/1505)): `. , ; : ! ?` autocorrect the word like the space bar.
 - **Better Catalan, Spanish and English dictionaries**, downloaded from [Pegoku/Unexpected-Keyboard-dictionaries](https://github.com/Pegoku/Unexpected-Keyboard-dictionaries) together with the word pair files used by the two first features. Other languages are downloaded from the upstream repository.
 - Suggestions for words after an elided article (`l'any`, `d'anar`), words with a middle dot (`col·legi`), no duplicated suggestions, and an "Install from a file" button for dictionaries and word pair files.

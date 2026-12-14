@@ -25,6 +25,7 @@ public final class CurrentlyTypedWord
   static final String[] NO_WORDS = new String[0];
   static final int MAX_SENTENCE_WORDS = 12;
   String[] _sentence = NO_WORDS;
+  int _phrase_length = 0;
   boolean _track_sentence = true;
   /** This can be disabled if the editor doesn't support looking at the text
       before the cursor. */
@@ -64,6 +65,12 @@ public final class CurrentlyTypedWord
   public String[] sentence_words()
   {
     return _has_selection ? NO_WORDS : _sentence;
+  }
+
+  /** Number of recent sentence words since the last phrase boundary. */
+  public int phrase_length()
+  {
+    return _has_selection ? 0 : _phrase_length;
   }
 
   public boolean is_selection_not_empty()
@@ -217,6 +224,10 @@ public final class CurrentlyTypedWord
       _prev_w = completed;
     if (!_track_sentence)
       return;
+    if (_prev_w == null)
+      _phrase_length = 0;
+    else if (completed != null)
+      _phrase_length = Math.min(3, _phrase_length + 1);
     if (sep == '.' || sep == '!' || sep == '?' || sep == '\n'
         || sep == '\r' || sep == '…' || sep == '。' || sep == '！'
         || sep == '？' || sep == '؟' || sep == '।')
@@ -298,6 +309,7 @@ public final class CurrentlyTypedWord
     _w.setLength(0);
     _prev_w = null;
     _sentence = NO_WORDS;
+    _phrase_length = 0;
     if (text_before_cursor == null)
       return;
     int saved_cursor = _cursor;
@@ -314,6 +326,7 @@ public final class CurrentlyTypedWord
     _w.setLength(0);
     _prev_w = null;
     _sentence = NO_WORDS;
+    _phrase_length = 0;
     if (st == null)
       return;
     int saved_cursor = _cursor;

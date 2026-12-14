@@ -4,7 +4,7 @@ import java.util.Locale;
 import juloo.cdict.Cdict;
 
 /** Penalties in bits. Each word votes for the dictionaries where it's
-    common, so "a" can vote for several languages and a rare homograph
+    common, so "no" can vote for several languages and a rare homograph
     doesn't cancel a vote. Regional variants can win together. */
 final class LanguageBias
 {

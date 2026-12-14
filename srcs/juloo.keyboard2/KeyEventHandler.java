@@ -162,14 +162,15 @@ public final class KeyEventHandler
   public void currently_typed_word(String word)
   {
     _suggestions.currently_typed_word(word, _typedword.previous_word(),
-        _typedword.sentence_words());
+        _typedword.sentence_words(), _typedword.phrase_length());
   }
 
   public void dictionary_changed()
   {
     // Refresh the suggestions immediately after dictionary changed.
     _suggestions.currently_typed_word(_typedword.get(),
-        _typedword.previous_word(), _typedword.sentence_words());
+        _typedword.previous_word(),
+        _typedword.sentence_words(), _typedword.phrase_length());
   }
 
   /** Update [_mods] to be consistent with the [mods], sending key events if

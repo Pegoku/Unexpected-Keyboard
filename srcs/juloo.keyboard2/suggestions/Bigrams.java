@@ -11,6 +11,9 @@ import java.nio.charset.StandardCharsets;
     bits. Lower is more likely. */
 public final class Bigrams
 {
+  /** Optional longer contexts for this vocabulary, shared by English variants. */
+  public Phrases phrases;
+
   /** Cost of a word that is not in the file. */
   public static final int MAX_COST = 255;
   /** Number of cost units in a bit. A difference of [COST_UNIT] means twice

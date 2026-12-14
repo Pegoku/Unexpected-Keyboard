@@ -9,6 +9,7 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -18,6 +19,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.suggestions.Bigrams;
+import juloo.keyboard2.suggestions.Phrases;
 import juloo.keyboard2.Config;
 import juloo.keyboard2.DirectBootAwarePreferences;
 import juloo.keyboard2.Logs;
@@ -91,6 +93,7 @@ public final class Dictionaries
         FileInputStream inp = _context.openFileInput(file_name);
         bg = Bigrams.of_bytes(Utils.read_all_bytes(inp));
         inp.close();
+        bg.phrases = load_phrases(dict_name);
       }
       catch (Exception e)
       {
@@ -99,6 +102,28 @@ public final class Dictionaries
     }
     _loaded_bigrams.put(dict_name, bg);
     return bg;
+  }
+
+  private final Map<String, Phrases> _phrases = new TreeMap<>();
+
+  private Phrases load_phrases(String name)
+  {
+    if (name.equals("en_US") || name.equals("en_GB"))
+      name = "en";
+    else if (!name.equals("ca") && !name.equals("es"))
+      return null;
+    if (!_phrases.containsKey(name))
+    {
+      try (InputStream in = _context.getAssets().open(name + ".phrases"))
+      {
+        _phrases.put(name, new Phrases(Utils.read_all_bytes(in)));
+      }
+      catch (IOException e)
+      {
+        Logs.exn("Load phrases for " + name, e);
+      }
+    }
+    return _phrases.get(name);
   }
 
   /** A group of dictionaries is stored like a dictionary name, with the
