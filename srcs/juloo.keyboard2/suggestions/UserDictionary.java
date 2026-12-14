@@ -13,7 +13,8 @@ import java.util.TreeMap;
 import juloo.keyboard2.DirectBootAwarePreferences;
 
 /** Words learned from the user. A word is learned when the user undoes its
-    autocorrection [LEARN_THRESHOLD] times, or when added from the settings.
+    autocorrection [LEARN_THRESHOLD] times, types an unknown word twice,
+    or adds it from the settings.
     Learned words are suggested as completions and are not autocorrected,
     except when the previous word makes a dictionary word clearly expected.
     The previous words after which the user undid the autocorrection are
@@ -52,6 +53,8 @@ public final class UserDictionary
   static UserDictionary _instance = null;
 
   final Storage _storage;
+  // A single typo is never written to storage.
+  final LinkedHashSet<String> _seen = new LinkedHashSet<>();
   /** The words that have been rejected, in insertion order. A word is
       learned when its count reaches [LEARN_THRESHOLD]. */
   final LinkedHashMap<String, Entry> _counts =
@@ -135,6 +138,37 @@ public final class UserDictionary
     return learned;
   }
 
+  /** Don't learn numbers, codes, or fragments with dangling punctuation. */
+  static boolean learnable(String word)
+  {
+    int len = word.length();
+    if (len < 2 || len > 32 || !Character.isLetter(word.charAt(0))
+        || !Character.isLetter(word.charAt(len - 1)))
+      return false;
+    for (int i = 1; i < len - 1; i++)
+    {
+      char c = word.charAt(i);
+      if (!Character.isLetter(c) && c != '\'' && c != '·')
+        return false;
+    }
+    return true;
+  }
+
+  void typed_unknown(String word)
+  {
+    word = canonical(word);
+    if (!learnable(word) || find(word) != null)
+      return;
+    if (_seen.remove(word))
+      add(word);
+    else
+    {
+      _seen.add(word);
+      if (_seen.size() > MAX_PENDING)
+        _seen.remove(_seen.iterator().next());
+    }
+  }
+
   public void add(String word)
   {
     word = canonical(word.trim());
@@ -152,6 +186,7 @@ public final class UserDictionary
 
   public void remove(String word)
   {
+    _seen.remove(word);
     _counts.remove(word);
     _learned.remove(key(word));
     save();

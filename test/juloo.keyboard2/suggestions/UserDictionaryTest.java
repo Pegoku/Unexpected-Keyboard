@@ -16,6 +16,29 @@ public class UserDictionaryTest
   }
 
   @Test
+  public void typed_unknown()
+  {
+    MemStorage st = new MemStorage();
+    UserDictionary d = new UserDictionary(st);
+    d.typed_unknown("Xupixat");
+    assertEquals("", st.data);
+    d.typed_unknown("xupixat");
+    assertEquals("xupixat", new UserDictionary(st).find("xupixat"));
+    d.remove("xupixat");
+    d.typed_unknown("xupixat");
+    assertNull(d.find("xupixat"));
+    for (String invalid : new String[]{"", "x", "a7b", "123", "'hi", "hi'",
+          "a b", "a@b", "z".repeat(33)})
+    {
+      d.typed_unknown(invalid);
+      d.typed_unknown(invalid);
+    }
+    assertTrue(d.words().isEmpty());
+    assertTrue(UserDictionary.learnable("l'avi"));
+    assertTrue(UserDictionary.learnable("col·legi"));
+  }
+
+  @Test
   public void learns_after_threshold()
   {
     UserDictionary d = new UserDictionary(new MemStorage());

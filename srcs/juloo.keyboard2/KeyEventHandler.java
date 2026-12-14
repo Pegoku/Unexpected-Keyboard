@@ -31,6 +31,7 @@ public final class KeyEventHandler
   /** Whether to force sending arrow keys to move the cursor when
       [setSelection] could be used instead. */
   boolean _move_cursor_force_fallback = false;
+  boolean _in_macro;
   /** Remember the action that was handled. This is used by autocorrect. */
   LastAction _last_action = null;
   LastAction _next_last_action = null;
@@ -52,11 +53,13 @@ public final class KeyEventHandler
   {
     InputConnection ic = _recv.getCurrentInputConnection();
     _autocap.started(_config, ic);
-    _typedword.started(_config, ic);
     _suggestions.started();
+    _typedword.started(_config, ic);
     _move_cursor_force_fallback =
       _config.editor_config.should_move_cursor_force_fallback;
     _last_action = null;
+    _autocorrected_from = null;
+    _deleted_since_autocorrect = false;
   }
 
   /** Selection has been updated. */
@@ -267,12 +270,21 @@ public final class KeyEventHandler
 
   void send_text(String text)
   {
+    send_text(text, false);
+  }
+
+  void send_text(String text, boolean direct)
+  {
     InputConnection conn = _recv.getCurrentInputConnection();
     if (conn == null)
       return;
+    direct &= !_in_macro;
+    boolean committed = conn.commitText(text, 1);
+    if (committed && direct && _typedword._typed_here
+        && (text.equals(" ") || is_autocorrect_punctuation(text.charAt(0))))
+      _suggestions.word_committed(_typedword.get());
     _autocap.typed(text);
-    _typedword.typed(text);
-    conn.commitText(text, 1);
+    _typedword.typed(text, direct && committed);
   }
 
   void replace_surrounding_text(int remove_before, int remove_after,
@@ -490,7 +502,9 @@ public final class KeyEventHandler
       else
       {
         key_down(kv, false);
-        key_up(kv, mods);
+        _in_macro = true;
+        try { key_up(kv, mods); }
+        finally { _in_macro = false; }
         mods = Pointers.Modifiers.EMPTY;
       }
       should_delay = wait_after_macro_key(kv);
@@ -586,7 +600,7 @@ public final class KeyEventHandler
       autocorrected(old, prev);
     }
     else
-      send_text(" ");
+      send_text(" ", true);
   }
 
   /** Punctuation that ends a word also triggers autocorrect, like the space
@@ -597,7 +611,7 @@ public final class KeyEventHandler
       autocorrection() : null;
     if (w == null)
     {
-      send_text(String.valueOf(c));
+      send_text(String.valueOf(c), true);
       return;
     }
     String old = _typedword.get();
@@ -644,7 +658,8 @@ public final class KeyEventHandler
     _deleted_since_autocorrect = false;
     if (retyped)
     {
-      _suggestions.word_rejected(typed, _typedword.previous_word());
+      if (!_in_macro)
+        _suggestions.word_rejected(typed, _typedword.previous_word());
       return null;
     }
     if (!_config.space_bar_auto_complete || _suggestions.count == 0
@@ -670,7 +685,7 @@ public final class KeyEventHandler
       last_replaced_word = null;
       _autocorrected_from = null;
       _next_last_action = LastAction.SUGGESTION_UNDO;
-      if (last_replacement_is_autocorrect)
+      if (last_replacement_is_autocorrect && !_in_macro)
         _suggestions.word_rejected(rejected, _autocorrected_prev);
     }
     else

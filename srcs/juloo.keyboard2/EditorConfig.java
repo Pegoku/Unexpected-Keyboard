@@ -39,6 +39,7 @@ public final class EditorConfig
   /** Suggestions. */
   // Doesn't override [_config.suggestions_enabled].
   public boolean should_show_candidates_view;
+  public boolean allow_learning;
 
   public EditorConfig() {}
 
@@ -102,6 +103,27 @@ public final class EditorConfig
     initial_sel_end = info.initialSelEnd;
     /* Suggestions */
     should_show_candidates_view = CandidatesView.should_show(info);
+    allow_learning = should_show_candidates_view && can_learn(info.inputType, options);
+  }
+
+  /** Only ordinary prose fields can contribute to the personal dictionary. */
+  static boolean can_learn(int type, int options)
+  {
+    if ((options & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
+        || (type & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
+        || (type & InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT)
+      return false;
+    switch (type & InputType.TYPE_MASK_VARIATION)
+    {
+      case InputType.TYPE_TEXT_VARIATION_NORMAL:
+      case InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE:
+      case InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE:
+      case InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT:
+      case InputType.TYPE_TEXT_VARIATION_EMAIL_SUBJECT:
+        return true;
+      default:
+        return false;
+    }
   }
 
   String actionLabel_of_imeAction(int action, Resources res)

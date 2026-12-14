@@ -27,6 +27,8 @@ public final class CurrentlyTypedWord
   String[] _sentence = NO_WORDS;
   int _phrase_length = 0;
   boolean _track_sentence = true;
+  /** True only when the entire current word came from individual keystrokes. */
+  boolean _typed_here;
   /** This can be disabled if the editor doesn't support looking at the text
       before the cursor. */
   boolean _enabled = false;
@@ -105,8 +107,16 @@ public final class CurrentlyTypedWord
 
   public void typed(String s)
   {
+    typed(s, false);
+  }
+
+  public void typed(String s, boolean direct)
+  {
     if (!_enabled)
       return;
+    _typed_here = direct && !_has_selection && _w_cursor == 0
+      && (_typed_here || _w.length() == 0)
+      && s.length() == 1 && is_word_char(s.charAt(0));
     _has_selection = false;
     type_chars(s);
     callback();
@@ -128,6 +138,7 @@ public final class CurrentlyTypedWord
     else if (newSelStart != _cursor)
     {
       _cursor = newSelStart;
+      _typed_here = false;
       _w_cursor += newSelStart - oldSelStart;
       if (_w_cursor < -_w.length() || _w_cursor > 0)
         refresh_current_word();
@@ -307,6 +318,7 @@ public final class CurrentlyTypedWord
   void set_current_word(CharSequence text_before_cursor)
   {
     _w.setLength(0);
+    _typed_here = false;
     _prev_w = null;
     _sentence = NO_WORDS;
     _phrase_length = 0;
@@ -324,6 +336,7 @@ public final class CurrentlyTypedWord
   void set_current_word(SurroundingText st)
   {
     _w.setLength(0);
+    _typed_here = false;
     _prev_w = null;
     _sentence = NO_WORDS;
     _phrase_length = 0;

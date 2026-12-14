@@ -26,6 +26,26 @@ public class CurrentlyTypedWordTest
   }
 
   @Test
+  public void only_direct_input_is_learnable()
+  {
+    CurrentlyTypedWord w = typed();
+    w.typed("pasted");
+    w.typed("s", true);
+    assertFalse(w._typed_here);
+    w.typed(" ", true);
+    w.typed("a", true);
+    w.typed("b", true);
+    assertTrue(w._typed_here);
+    w.set_current_word("editor");
+    w.typed("s", true);
+    assertFalse(w._typed_here);
+    w.typed(" ", true);
+    w.typed("z", true);
+    w.typed("macro");
+    assertFalse(w._typed_here);
+  }
+
+  @Test
   public void previous_word()
   {
     check("bon", null, typed("bon"));

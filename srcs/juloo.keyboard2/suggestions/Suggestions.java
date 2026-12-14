@@ -95,12 +95,31 @@ public final class Suggestions
   String _last_typed_word = "";
   String _last_previous_word = null;
 
+  boolean can_learn()
+  {
+    return _enabled && _config.suggestions_enabled
+      && _config.editor_config.allow_learning && user_dict != null;
+  }
+
+  /** Called once for a completed word typed directly on this keyboard. */
+  public void word_committed(String word)
+  {
+    if (!can_learn() || _config.current_dictionary == null
+        || !UserDictionary.learnable(word))
+      return;
+    String key = normalize(word);
+    for (Cdict dict : _config.current_dictionaries)
+      if (dict.find(key).found)
+        return;
+    user_dict.typed_unknown(word);
+  }
+
   /** The autocorrection of [word], typed after [previous_word], has been
       undone. Refresh the suggestions as the word might not be corrected
       anymore. */
   public void word_rejected(String word, String previous_word)
   {
-    if (user_dict == null)
+    if (!can_learn())
       return;
     user_dict.rejected(word, previous_word);
     currently_typed_word(_last_typed_word, _last_previous_word, _sentence,
