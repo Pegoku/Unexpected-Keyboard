@@ -1,10 +1,8 @@
 package juloo.keyboard2.suggestions;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import juloo.cdict.Cdict;
-import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.Config;
 import juloo.keyboard2.ComposeKey;
 import juloo.keyboard2.ComposeKeyData;
@@ -39,6 +37,8 @@ public final class Suggestions
 
   public void started()
   {
+    _sentence = new String[0];
+    _dicts = null;
     _enabled = _config.editor_config.should_show_candidates_view;
     clear();
   }
@@ -46,12 +46,20 @@ public final class Suggestions
   /** [previous_word] is the word before [word] in the same phrase or [null].
       It is used to rank the suggestions when the dictionaries have a bigrams
       file. */
-  public void currently_typed_word(String word, String previous_word)
+  public void currently_typed_word(String word, String previous_word,
+      String[] sentence)
   {
     _last_typed_word = word;
     _last_previous_word = previous_word;
     if (!_enabled)
       return;
+    if (_sentence != sentence || _dicts != _config.current_dictionaries)
+    {
+      _sentence = sentence;
+      _dicts = _config.current_dictionaries;
+      _penalties = LanguageBias.penalties(sentence,
+          _config.current_dictionaries_bigrams, _dicts);
+    }
     if (word.length() == 0 && _config.current_dictionary != null)
       predict_next_word(previous_word);
     else if (word.length() < 2 || _config.current_dictionary == null)
@@ -69,6 +77,9 @@ public final class Suggestions
     _callback.set_suggestions(this);
   }
 
+  String[] _sentence;
+  Cdict[] _dicts;
+  int[] _penalties;
   String _last_typed_word = "";
   String _last_previous_word = null;
 
@@ -80,7 +91,7 @@ public final class Suggestions
     if (user_dict == null)
       return;
     user_dict.rejected(word, previous_word);
-    currently_typed_word(_last_typed_word, _last_previous_word);
+    currently_typed_word(_last_typed_word, _last_previous_word, _sentence);
   }
 
   void clear()
@@ -127,7 +138,8 @@ public final class Suggestions
       int n = most_likely_next_words(bgs[d], contexts[d], words);
       for (int i = 0; i < n; i++)
         add_candidate_with_cost(words[i],
-            bgs[d].cost(contexts[d], bgs[d].find(words[i])));
+            bgs[d].cost(contexts[d], bgs[d].find(words[i]))
+            + _penalties[d] * Bigrams.COST_UNIT);
     }
     count = select_best_candidates();
     is_prediction = (count > 0);
@@ -218,15 +230,15 @@ public final class Suggestions
     int i = 0;
     if (learned != null)
       i = add_suggestion(learned, i);
-    for (String w : merge_by_freq(dicts, exact))
+    for (String w : merge_by_freq(dicts, exact, _penalties))
       i = add_suggestion(w, i);
     // The words learned from the user are suggested before the other
     // completions but leave room for at least one of them.
     for (String w : learned_sfx)
       if (i < MAX_COUNT - 1)
         i = add_suggestion(w, i);
-    List<String> sfx = merge_by_freq(dicts, suffixes);
-    List<String> dst = merge_by_freq(dicts, dist);
+    List<String> sfx = merge_by_freq(dicts, suffixes, _penalties);
+    List<String> dst = merge_by_freq(dicts, dist, _penalties);
     for (int j = 0; i < MAX_COUNT && (j < sfx.size() || j < dst.size()); j++)
     {
       if (sfx.size() > j)
@@ -246,6 +258,11 @@ public final class Suggestions
       earlier dictionaries are preferred. */
   public static List<String> merge_by_freq(Cdict[] dicts, int[][] results)
   {
+    return merge_by_freq(dicts, results, null);
+  }
+
+  static List<String> merge_by_freq(Cdict[] dicts, int[][] results, int[] penalties)
+  {
     int n = dicts.length;
     if (n == 1) // Fast path
     {
@@ -259,12 +276,14 @@ public final class Suggestions
     while (true)
     {
       int best = -1;
-      int best_freq = -1;
+      int best_freq = Integer.MIN_VALUE;
       for (int d = 0; d < n; d++)
       {
         if (pos[d] >= results[d].length)
           continue;
         int f = dicts[d].freq(results[d][pos[d]]);
+        if (penalties != null)
+          f -= penalties[d];
         if (f > best_freq)
         {
           best = d;
@@ -376,7 +395,8 @@ public final class Suggestions
     int cost = Bigrams.MAX_COST;
     for (int d = 0; d < bgs.length; d++)
       if (bgs[d] != null)
-        cost = Math.min(cost, bgs[d].cost(contexts[d], bgs[d].find(w)));
+        cost = Math.min(cost, bgs[d].cost(contexts[d], bgs[d].find(w))
+            + _penalties[d] * Bigrams.COST_UNIT);
     add_candidate_with_cost(w, cost + penalty);
   }
 

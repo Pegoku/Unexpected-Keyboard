@@ -19,30 +19,53 @@ public class BigramsTest
       words. */
   static Bigrams sample() throws Exception
   {
+    return sample(WORDS);
+  }
+
+  static Bigrams sample(String[] words) throws Exception
+  {
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     DataOutputStream out = new DataOutputStream(bytes);
     out.writeBytes("UKBG");
     out.writeByte(1);
-    out.writeInt(WORDS.length);
+    out.writeInt(words.length);
     out.writeByte(BACKOFF);
     int off = 0;
     out.writeInt(0);
-    for (String w : WORDS)
+    for (String w : words)
     {
       off += w.getBytes(StandardCharsets.UTF_8).length;
       out.writeInt(off);
     }
-    for (String w : WORDS)
+    for (String w : words)
       out.write(w.getBytes(StandardCharsets.UTF_8));
-    for (int i = 0; i < WORDS.length; i++)
+    for (int i = 0; i < words.length; i++)
       out.writeByte(40 + i); // Unigram costs
     // Entry offsets: only "acció", the first word, has entries.
     out.writeInt(0);
-    for (int i = 0; i < WORDS.length; i++)
+    for (int i = 0; i < words.length; i++)
       out.writeInt(2);
     out.writeInt((ES << 8) | 30);
     out.writeInt((ES_ACCENT << 8) | 10);
     return Bigrams.of_bytes(bytes.toByteArray());
+  }
+
+  @Test
+  public void language_bias() throws Exception
+  {
+    Bigrams ca = sample();
+    Bigrams en = sample(new String[]{"car", "es", "need", "we", "you"});
+    Bigrams[] group = { ca, en, en };
+    assertArrayEquals(new int[]{0, 0, 0},
+        LanguageBias.penalties(new String[]{"es", "unknown", "a"}, group, null));
+    assertArrayEquals(new int[]{4, 0, 0},
+        LanguageBias.penalties(new String[]{"We", "need", "a"}, group, null));
+    assertArrayEquals(new int[]{0, 0, 0},
+        LanguageBias.penalties(new String[]{"seva", "need"}, group, null));
+    assertArrayEquals(new int[]{0, 5, 5},
+        LanguageBias.penalties(new String[]{"seva", "seu", "és", "acció"}, group, null));
+    assertArrayEquals(new int[]{0},
+        LanguageBias.penalties(new String[]{"need"}, new Bigrams[]{ca}, null));
   }
 
   @Test
