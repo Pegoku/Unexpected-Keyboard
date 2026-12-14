@@ -673,9 +673,21 @@ public final class KeyEventHandler
         || _typedword.cursor_relative() != 0
         || _last_action != LastAction.OTHER)
       return null;
-    String w = _suggestions.suggestions[0];
-    // Don't replace the typed word if unecessary to avoid flickering
-    return w.equals(typed) ? null : w;
+    return autocorrection_for(typed, _suggestions.suggestions[0]);
+  }
+
+  static String autocorrection_for(String typed, String suggestion)
+  {
+    // Keep ordinals and identifiers like "2nd" and "H2O" intact.
+    for (int i = 0; i < typed.length(); )
+    {
+      int c = typed.codePointAt(i);
+      if (Character.isDigit(c))
+        return null;
+      i += Character.charCount(c);
+    }
+    // Avoid flickering when the suggestion matches the typed word.
+    return suggestion.equals(typed) ? null : suggestion;
   }
 
   /** Undo the last autocorrect. */
