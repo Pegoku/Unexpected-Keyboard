@@ -131,4 +131,7 @@
     <string name="invalid_pair">Escriu dues paraules de fins a 32 lletres. La segona ha de tenir almenys dues lletres.</string>
     <string name="forget_pair">Oblida el parell</string>
     <string name="pinned">Fixada</string>
+    <string name="pair_mode">Parells</string>
+    <string name="network_mode">Xarxa</string>
+    <string name="network_help">Arrossega per moure’t i pessiga per ampliar. Toca una paraula per veure les connexions.</string>
 </resources>

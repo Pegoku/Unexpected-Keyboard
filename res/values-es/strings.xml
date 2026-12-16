@@ -185,4 +185,7 @@
     <string name="invalid_pair">Escribe dos palabras de hasta 32 letras. La segunda debe tener al menos dos letras.</string>
     <string name="forget_pair">Olvidar el par</string>
     <string name="pinned">Fijada</string>
+    <string name="pair_mode">Pares</string>
+    <string name="network_mode">Red</string>
+    <string name="network_help">Arrastra para moverte y pellizca para ampliar. Toca una palabra para ver sus conexiones.</string>
 </resources>

@@ -11,9 +11,20 @@
     <SearchView android:id="@+id/search_pairs" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:iconifiedByDefault="false"
         android:queryHint="@string/search_pairs" android:imeOptions="actionSearch|flagNoPersonalizedLearning"/>
+    <RadioGroup android:id="@+id/display_mode" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="horizontal"
+        android:checkedButton="@+id/show_pairs">
+      <RadioButton android:id="@id/show_pairs" android:layout_width="0dp"
+          android:layout_weight="1" android:layout_height="48dp" android:text="@string/pair_mode"/>
+      <RadioButton android:id="@+id/show_network" android:layout_width="0dp"
+          android:layout_weight="1" android:layout_height="48dp" android:text="@string/network_mode"/>
+    </RadioGroup>
     <TextView android:id="@+id/pairs_help" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:padding="8dp" android:text="@string/pairs_help"/>
     <ListView android:id="@+id/pairs" android:layout_width="match_parent"
         android:layout_height="0dp" android:layout_weight="1" android:divider="@null"/>
+    <juloo.keyboard2.dict.WordNetworkView android:id="@+id/network"
+        android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:visibility="gone"/>
   </LinearLayout>
 </LinearLayout>

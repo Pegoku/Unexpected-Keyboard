@@ -15,6 +15,7 @@ import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.RadioGroup;
 import android.widget.SearchView;
 import android.widget.TextView;
 import java.util.ArrayList;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import juloo.keyboard2.R;
 import juloo.keyboard2.suggestions.UserDictionary;
+import juloo.keyboard2.suggestions.WordNetwork;
 import juloo.keyboard2.suggestions.WordPair;
 
 public final class CombinationsActivity extends Activity
@@ -30,6 +32,7 @@ public final class CombinationsActivity extends Activity
   UserDictionary dictionary;
   SearchView search;
   ListView map;
+  WordNetworkView network;
   TextView help;
   List<WordPair> pairs;
   final List<List<WordPair>> groups = new ArrayList<>();
@@ -45,6 +48,16 @@ public final class CombinationsActivity extends Activity
     help = findViewById(R.id.pairs_help);
     search = findViewById(R.id.search_pairs);
     map.setAdapter(adapter);
+    network = findViewById(R.id.network);
+    network.onWord = this::connections;
+    RadioGroup mode = findViewById(R.id.display_mode);
+    mode.setOnCheckedChangeListener((group, id) -> {
+      boolean show = id == R.id.show_network;
+      map.setVisibility(show ? View.GONE : View.VISIBLE);
+      network.setVisibility(show ? View.VISIBLE : View.GONE);
+      search.clearFocus();
+      filter(search.getQuery().toString());
+    });
     findViewById(R.id.pin_pair).setOnClickListener(v -> pin(search.getQuery().toString(), ""));
     reload();
     search.setOnQueryTextListener(new SearchView.OnQueryTextListener()
@@ -64,6 +77,7 @@ public final class CombinationsActivity extends Activity
         return order;
       return a.pinned == b.pinned ? b.count - a.count : a.pinned ? -1 : 1;
     });
+    network.setPairs(pairs);
     filter(search.getQuery().toString());
   }
 
@@ -85,10 +99,30 @@ public final class CombinationsActivity extends Activity
       }
       group.add(pair);
     }
+    boolean show = network.getVisibility() == View.VISIBLE;
+    if (show)
+      network.focusWord(key);
     help.setText(pairs.isEmpty() ? R.string.pairs_empty :
-        groups.isEmpty() ? R.string.pairs_missing : R.string.pairs_help);
+        groups.isEmpty() ? R.string.pairs_missing : show ? R.string.network_help : R.string.pairs_help);
     adapter.notifyDataSetChanged();
     map.setSelection(0);
+  }
+
+  void connections(WordNetwork.Node node)
+  {
+    String[] choices = new String[node.links.size()];
+    for (int i = 0; i < choices.length; i++)
+    {
+      WordPair pair = node.links.get(i);
+      choices[i] = pair.first + " → " + pair.next
+          + (pair.count > 0 ? "  ×" + pair.count : "")
+          + (pair.pinned ? "  · " + getString(R.string.pinned) : "");
+    }
+    new AlertDialog.Builder(this)
+      .setTitle(node.label)
+      .setItems(choices, (d, i) -> manage(node.links.get(i)))
+      .setNegativeButton(android.R.string.cancel, null)
+      .show();
   }
 
   void manage(WordPair pair)
