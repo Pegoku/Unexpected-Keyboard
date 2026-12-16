@@ -193,4 +193,16 @@
     <string name="pref_split_layout_never">Never</string>
     <string name="pref_split_layout_landscape">In landscape orientation</string>
     <string name="pref_split_layout_wide">On wide screens</string>
+    <string name="combinations">Learned combinations</string>
+    <string name="search_pairs">Find a word</string>
+    <string name="pairs_help">Tap a starting word to filter, or a next word to manage its link. Counts fade over time.</string>
+    <string name="pairs_empty">Type two words together twice to see a link, or pin a combination.</string>
+    <string name="pairs_missing">No matching combinations</string>
+    <string name="pin_pair">Pin combination</string>
+    <string name="first_word">First word</string>
+    <string name="next_word">Next word</string>
+    <string name="pin_help">Choose the first suggestion after this word. This replaces any previous pin for it.</string>
+    <string name="invalid_pair">Enter two words of up to 32 letters each. The next word needs at least two letters.</string>
+    <string name="forget_pair">Forget pair</string>
+    <string name="pinned">Pinned</string>
 </resources>

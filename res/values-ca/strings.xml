@@ -119,4 +119,16 @@
     <string name="clipboard_pin_heading">Fixat</string>
     <string name="clipboard_remove_confirm">Voleu eliminar-ho del porta-retalls?</string>
     <string name="clipboard_remove_confirmed">Sí</string>
+    <string name="combinations">Combinacions apreses</string>
+    <string name="search_pairs">Cerca una paraula</string>
+    <string name="pairs_help">Toca la primera paraula per filtrar o la següent per gestionar la connexió. Els recomptes baixen amb el temps.</string>
+    <string name="pairs_empty">Escriu dues paraules juntes dos cops per veure la connexió o fixa una combinació.</string>
+    <string name="pairs_missing">Cap combinació coincideix</string>
+    <string name="pin_pair">Fixa una combinació</string>
+    <string name="first_word">Primera paraula</string>
+    <string name="next_word">Paraula següent</string>
+    <string name="pin_help">Tria el primer suggeriment després d’aquesta paraula. Substituirà el que hi havia fixat.</string>
+    <string name="invalid_pair">Escriu dues paraules de fins a 32 lletres. La segona ha de tenir almenys dues lletres.</string>
+    <string name="forget_pair">Oblida el parell</string>
+    <string name="pinned">Fixada</string>
 </resources>

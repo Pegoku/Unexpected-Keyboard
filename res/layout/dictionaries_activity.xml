@@ -8,5 +8,6 @@
     <Button style="@style/paragraph" android:layout_width="wrap_content" android:text="@string/dictionaries_from_file" android:onClick="install_from_file"/>
     <TextView style="@style/paragraph" android:text="@string/user_dictionary_desc"/>
     <Button style="@style/paragraph" android:layout_width="wrap_content" android:text="@string/user_dictionary_manage" android:onClick="manage_user_dictionary"/>
+    <Button style="@style/paragraph" android:id="@+id/combinations" android:layout_width="wrap_content" android:text="@string/combinations"/>
   </LinearLayout>
 </ScrollView>

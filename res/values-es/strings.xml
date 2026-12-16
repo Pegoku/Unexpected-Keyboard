@@ -173,4 +173,16 @@
     <string name="pref_suggestions_add_space_title">Añadir un espacio automáticamente</string>
     <string name="pref_suggestions_add_space_summary">Añadir un carácter de espacio después de la palabra seleccionada</string>
     <string name="pref_theme_e_gradientpurplepink">Degradado de morado a rosa</string>
+    <string name="combinations">Combinaciones aprendidas</string>
+    <string name="search_pairs">Buscar una palabra</string>
+    <string name="pairs_help">Toca la primera palabra para filtrar o la siguiente para gestionar la conexión. Los recuentos bajan con el tiempo.</string>
+    <string name="pairs_empty">Escribe dos palabras juntas dos veces para ver la conexión o fija una combinación.</string>
+    <string name="pairs_missing">No hay combinaciones que coincidan</string>
+    <string name="pin_pair">Fijar combinación</string>
+    <string name="first_word">Primera palabra</string>
+    <string name="next_word">Palabra siguiente</string>
+    <string name="pin_help">Elige la primera sugerencia después de esta palabra. Sustituirá la que estaba fijada.</string>
+    <string name="invalid_pair">Escribe dos palabras de hasta 32 letras. La segunda debe tener al menos dos letras.</string>
+    <string name="forget_pair">Olvidar el par</string>
+    <string name="pinned">Fijada</string>
 </resources>

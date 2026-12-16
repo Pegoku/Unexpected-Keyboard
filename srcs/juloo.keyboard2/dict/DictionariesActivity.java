@@ -31,6 +31,12 @@ public class DictionariesActivity extends Activity
   {
     super.onCreate(savedInstanceState);
     setContentView(R.layout.dictionaries_activity);
+    View combinations = findViewById(R.id.combinations);
+    if (android.os.Build.VERSION.SDK_INT >= 24
+        && !getSystemService(android.os.UserManager.class).isUserUnlocked())
+      combinations.setVisibility(View.GONE);
+    else
+      combinations.setOnClickListener(v -> startActivity(new Intent(this, CombinationsActivity.class)));
   }
 
   /** Called from the layout. */
