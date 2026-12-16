@@ -73,6 +73,55 @@ public class TypingHistoryTest
   }
 
   @Test
+  public void pin_name_and_forget_only_one_pair()
+  {
+    UserDictionary dictionary = new UserDictionary(new UserDictionaryTest.MemStorage());
+    dictionary.history = history;
+    dictionary.add("gomila");
+    history.record("gomila", "Pere");
+    assertTrue(dictionary.pairs().isEmpty());
+    history.record("gomila", "pere");
+    history.record("gomila", "Anna");
+    history.record("gomila", "Anna");
+    assertEquals(2, dictionary.pairs().size());
+    assertFalse(dictionary.pin_pair("Pere", "two words"));
+    assertTrue(dictionary.pin_pair("Pere", "Gomila"));
+    dictionary.history = new TypingHistory(history.serialize(), () -> {});
+    assertEquals(2, dictionary.pairs().size());
+    WordPair pair = dictionary.pairs().get(0);
+    assertTrue(pair.pinned);
+    assertEquals(2, pair.count);
+    Suggestions s = new Suggestions(null, null);
+    s.user_dict = dictionary;
+    s.add_personal_candidates(dictionary.history, "", "PERE");
+    s.add_candidate_with_cost("other", 1);
+    assertEquals(2, s.select_best_candidates());
+    assertEquals("Gomila", s.suggestions[0]);
+    dictionary.forget_pair(pair);
+    dictionary.history = new TypingHistory(dictionary.history.serialize(), () -> {});
+    assertEquals(1, dictionary.pairs().size());
+    assertEquals("anna", dictionary.pairs().get(0).first);
+    assertEquals("gomila", dictionary.find("gomila"));
+    assertTrue(dictionary.history.pins.isEmpty());
+  }
+
+  @Test
+  public void pin_without_prior_usage()
+  {
+    UserDictionary dictionary = new UserDictionary(new UserDictionaryTest.MemStorage());
+    dictionary.history = history;
+    assertTrue(dictionary.pin_pair("Pere", "Gomila"));
+    dictionary.history = new TypingHistory(history.serialize(), () -> {});
+    Suggestions s = new Suggestions(null, null);
+    s.user_dict = dictionary;
+    s.add_personal_candidates(dictionary.history, "", "Pere");
+    assertEquals(1, s.select_best_candidates());
+    assertEquals("Gomila", s.suggestions[0]);
+    dictionary.remove("pere");
+    assertTrue(dictionary.pairs().isEmpty());
+  }
+
+  @Test
   public void invalid_rows()
   {
     history = new TypingHistory("broken\ntest\tbad\nword\t4\n123\t5\n", () -> {});

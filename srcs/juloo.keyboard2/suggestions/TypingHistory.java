@@ -1,6 +1,8 @@
 package juloo.keyboard2.suggestions;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -10,6 +12,8 @@ final class TypingHistory
   static final int MAX_WORDS = 1024;
   static final int MAX_CONTEXTS = 8;
   final LinkedHashMap<String, Usage> words = new LinkedHashMap<>();
+  // One explicit first choice per context, independent of frequency decay.
+  final LinkedHashMap<String, WordPair> pins = new LinkedHashMap<>();
   final Runnable changed;
   int updates;
 
@@ -57,6 +61,12 @@ final class TypingHistory
     for (String line : data.split("\n"))
     {
       String[] fields = line.split("\t");
+      if (fields.length == 3 && fields[0].equals("*"))
+      {
+        if (valid_context(fields[1]) && UserDictionary.learnable(fields[2]))
+          pins.put(key(fields[1]), new WordPair(fields[1], fields[2], 0, true));
+        continue;
+      }
       if (fields.length < 2 || !UserDictionary.learnable(fields[0]))
         continue;
       try
@@ -112,10 +122,49 @@ final class TypingHistory
       changed.run();
   }
 
+  List<WordPair> pairs()
+  {
+    List<WordPair> result = new ArrayList<>();
+    for (WordPair pin : pins.values())
+    {
+      Usage u = words.get(key(pin.next));
+      Integer n = u == null ? null : u.after.get(key(pin.first));
+      result.add(new WordPair(pin.first, pin.next, n == null ? 0 : n, true));
+    }
+    for (Usage u : words.values())
+      for (Map.Entry<String, Integer> entry : u.after.entrySet())
+      {
+        String first = entry.getKey();
+        WordPair pin = pins.get(first);
+        if (entry.getValue() >= 2 && (pin == null || !pin.next.equalsIgnoreCase(u.word)))
+          result.add(new WordPair(pin == null ? first : pin.first, u.word, entry.getValue(), false));
+      }
+    return result;
+  }
+
+  void forget_pair(WordPair pair)
+  {
+    String first = key(pair.first);
+    WordPair pin = pins.get(first);
+    if (pin != null && pin.next.equalsIgnoreCase(pair.next))
+      pins.remove(first);
+    Usage u = words.get(key(pair.next));
+    if (u != null)
+      u.after.remove(first);
+    changed.run();
+  }
+
   void forget(String word)
   {
     String k = key(word);
     words.remove(k);
+    java.util.Iterator<WordPair> it = pins.values().iterator();
+    while (it.hasNext())
+    {
+      WordPair pin = it.next();
+      if (key(pin.first).equals(k) || key(pin.next).equals(k))
+        it.remove();
+    }
     for (Usage u : words.values())
       u.after.remove(k);
     changed.run();
@@ -124,6 +173,8 @@ final class TypingHistory
   String serialize()
   {
     StringBuilder out = new StringBuilder();
+    for (WordPair pin : pins.values())
+      out.append("*\t").append(pin.first).append('\t').append(pin.next).append('\n');
     for (Usage u : words.values())
     {
       if (u.count < 2)

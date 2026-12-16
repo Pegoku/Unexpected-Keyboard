@@ -146,8 +146,13 @@ public final class Suggestions
       return;
     String prefix = normalize(typed);
     String context = previous == null ? null : TypingHistory.key(previous);
+    WordPair pin = prediction ? history.pins.get(context) : null;
+    if (pin != null)
+      add_candidate_with_cost(pin.next, 0);
     for (TypingHistory.Usage u : history.words.values())
     {
+      if (pin != null && pin.next.equalsIgnoreCase(u.word))
+        continue;
       if (u.count < 2 || !u.prefix.startsWith(prefix)
           || u.prefix.length() <= prefix.length())
         continue;

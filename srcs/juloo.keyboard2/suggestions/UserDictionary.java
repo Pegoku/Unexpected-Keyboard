@@ -197,6 +197,26 @@ public final class UserDictionary
     save();
   }
 
+  public List<WordPair> pairs()
+  {
+    return history == null ? new ArrayList<>() : history.pairs();
+  }
+
+  public boolean pin_pair(String first, String next)
+  {
+    if (history == null || !TypingHistory.valid_context(first) || !learnable(next))
+      return false;
+    history.pins.put(TypingHistory.key(first), new WordPair(first, next, 0, true));
+    history.changed.run();
+    return true;
+  }
+
+  public void forget_pair(WordPair pair)
+  {
+    if (history != null)
+      history.forget_pair(pair);
+  }
+
   /** Learned words, sorted. */
   public List<String> words()
   {
