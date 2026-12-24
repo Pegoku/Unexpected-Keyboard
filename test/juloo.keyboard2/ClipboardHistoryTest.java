@@ -22,6 +22,18 @@ public class ClipboardHistoryTest
     assertTrue(history.entries(62000).isEmpty());
   }
 
+  @Test public void pinning_keeps_newer_copies_and_refresh_skips_pinned_text()
+  {
+    history.record(clip, 1000, true, 1000, 1);
+    List<String> next = Arrays.asList("new");
+    history.record(next, 2000, true, 2000, 1);
+    history.remove("copy");
+    assertEquals(next, history.entries(3000));
+    history.remove("new");
+    assertFalse(history.record(next, 2000, false, 4000, 1));
+    assertTrue(history.entries(4000).isEmpty());
+  }
+
   @Test public void refresh_does_not_restore_expired_text()
   {
     assertFalse(history.record(clip, 1000, false, 61000, 1));

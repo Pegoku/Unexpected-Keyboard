@@ -80,18 +80,11 @@ public final class ClipboardHistoryService
   /** This will call [on_clipboard_history_change]. */
   public synchronized void remove_history_entry(String clip)
   {
-    int last_pos = _history.items.size() - 1;
-    boolean last_pos_changed = false;
-    for (int pos = last_pos; pos >= 0; pos--)
-    {
-      if (!_history.items.get(pos).content.equals(clip))
-        continue;
-      // Removing the current clipboard, clear the system clipboard.
-      if (pos == last_pos)
-        last_pos_changed = true;
-      _history.items.remove(pos);
-    }
-    if (last_pos_changed)
+    _history.remove(clip);
+    // A missed callback can leave even the newest row out of sync with Android.
+    ClipData current = current_clip();
+    if (current != null && current.getItemCount() == 1 &&
+        android.text.TextUtils.equals(clip, current.getItemAt(0).getText()))
     {
       if (VERSION.SDK_INT >= 28)
         _cm.clearPrimaryClip();
@@ -116,15 +109,19 @@ public final class ClipboardHistoryService
     public void on_clipboard_history_change();
   }
 
+  private ClipData current_clip()
+  {
+    // Access can fail while the keyboard is disconnected. Retry on next refresh.
+    try { return _cm.getPrimaryClip(); } catch (Exception e) { return null; }
+  }
+
   /** Add what is currently in the system clipboard into the history. */
   synchronized void add_current_clip(boolean notified)
   {
     Config config = Config.globalConfig();
     if (!config.clipboard_history_enabled)
       return;
-    ClipData clip;
-    // Access can fail while the keyboard is disconnected. Retry on next refresh.
-    try { clip = _cm.getPrimaryClip(); } catch (Exception e) { return; }
+    ClipData clip = current_clip();
     if (clip == null)
       return;
     long timestamp = VERSION.SDK_INT >= 26 ? clip.getDescription().getTimestamp() : 0;
@@ -153,7 +150,7 @@ public final class ClipboardHistoryService
 
   static final class History
   {
-    final List<HistoryEntry> items = new ArrayList<HistoryEntry>();
+    private final List<HistoryEntry> items = new ArrayList<HistoryEntry>();
     private long last_timestamp = -1;
     private int last_hash;
 
@@ -161,6 +158,14 @@ public final class ClipboardHistoryService
     {
       items.clear();
       last_timestamp = -1;
+    }
+
+    void remove(String clip)
+    {
+      Iterator<HistoryEntry> it = items.iterator();
+      while (it.hasNext())
+        if (it.next().content.equals(clip))
+          it.remove();
     }
 
     boolean record(List<String> texts, long timestamp, boolean notified,
