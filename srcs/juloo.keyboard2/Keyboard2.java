@@ -267,6 +267,7 @@ public class Keyboard2 extends InputMethodService
     _suggestions.user_dict = UserDictionary.instance(this);
     _config.editor_config.refresh(info, getResources());
     refresh_config();
+    ClipboardHistoryService.refresh();
     _currentSpecialLayout = refresh_special_layout();
     _keyboard_layout_view.setKeyboard(current_layout());
     _keyeventhandler.started();
@@ -455,6 +456,7 @@ public class Keyboard2 extends InputMethodService
           break;
 
         case SWITCH_CLIPBOARD:
+          ClipboardHistoryService.refresh();
           if (_clipboard_pane == null)
             _clipboard_pane = (ViewGroup)inflate_view(R.layout.clipboard_pane);
           setInputView(_clipboard_pane);
